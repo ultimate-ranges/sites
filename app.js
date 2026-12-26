@@ -1,3 +1,5 @@
+"use strict";
+
 const $ = id => document.getElementById(id);
 
 const avatars = new Appwrite.Avatars(client);
@@ -14,21 +16,17 @@ function message(text) {
     }
 }
 
-function go(page) {
-    location.href = page + ".html";
-}
-
-function errorText(error) {
-    return [
-        error.message || "Unbekannter Fehler",
-        error.type ? "Typ: " + error.type : "",
-        error.code ? "Code: " + error.code : ""
-    ].filter(Boolean).join("\n");
-}
-
 function showError(error) {
     console.error("Ultimate-Range:", error);
-    message(errorText(error));
+
+    message(
+        "Fehler: " +
+        (error.message || "Unbekannter Fehler")
+    );
+}
+
+function go(page) {
+    location.href = page + ".html";
 }
 
 function bindForm(id, callback) {
@@ -55,6 +53,8 @@ function bindForm(id, callback) {
     });
 }
 
+// BENUTZER
+
 async function currentUser() {
     return account.get();
 }
@@ -63,23 +63,13 @@ async function requireLogin() {
     try {
         return await account.get();
     } catch (error) {
-        if (
-            error.type === "user_more_factors_required"
-        ) {
-            sessionStorage.setItem(
-                "ultimate-range-mfa-pending",
-                "1"
-            );
-
+        if (error.type === "user_more_factors_required") {
             go("login");
             return null;
         }
 
         if (error.code === 401) {
-            message(
-                "Keine gültige Appwrite-Sitzung gefunden."
-            );
-
+            go("login");
             return null;
         }
 
@@ -114,29 +104,141 @@ async function oauthLogin(provider) {
     const selected = providers[provider];
 
     if (!selected) {
-        message("Unbekannter OAuth-Anbieter.");
+        message("Unbekannter Anbieter.");
         return;
     }
 
-    message(
-        "Weiterleitung zu " + provider + " ..."
-    );
+    const scopes = {
+        google: ["openid", "email", "profile"],
+        discord: ["identify", "email"],
+        github: ["read:user", "user:email"],
+        spotify: ["user-read-email", "user-read-private"],
+        dropbox: []
+    };
 
     try {
         await account.createOAuth2Session({
             provider: selected,
+
             success: new URL(
                 "home.html",
                 location.href
             ).href,
+
             failure: new URL(
                 "login.html?oauth_error=1",
                 location.href
-            ).href
+            ).href,
+
+            scopes: scopes[provider]
         });
+
     } catch (error) {
         showError(error);
     }
+}
+
+// PROFIL
+
+async function loadProfile(user = null) {
+    if (!user) {
+        user = await account.get();
+    }
+
+    const name = user.name || "Benutzer";
+    const email = user.email || "";
+
+    if ($("username")) {
+        $("username").textContent = name;
+    }
+
+    if ($("userEmail")) {
+        $("userEmail").textContent = email;
+    }
+
+    if ($("profileName")) {
+        $("profileName").value = name;
+    }
+
+    if ($("profileEmail")) {
+        $("profileEmail").value = email;
+    }
+
+    if ($("userId")) {
+        $("userId").textContent = user.$id;
+    }
+
+    if ($("emailStatus")) {
+        $("emailStatus").textContent =
+            user.emailVerification
+                ? "Bestätigt"
+                : "Nicht bestätigt";
+    }
+
+    if ($("mfaInfo")) {
+        $("mfaInfo").textContent =
+            user.mfa ? "Aktiv" : "Inaktiv";
+    }
+
+    const image =
+        $("profilePhoto") ||
+        $("avatarImage");
+
+    if (image) {
+        image.onerror = () => {
+            image.onerror = null;
+
+            image.src = avatars.getInitials({
+                name,
+                width: 256,
+                height: 256
+            });
+        };
+
+        image.src = avatars.getPhoto({
+            userId: user.$id,
+            width: 256,
+            height: 256
+        });
+
+        image.hidden = false;
+
+        if ($("avatarLetter")) {
+            $("avatarLetter").hidden = true;
+        }
+    }
+
+    return user;
+}
+
+async function refreshProfilePhoto() {
+    const user = await account.get();
+
+    await loadProfile(user);
+
+    message("Profil aktualisiert.");
+}
+
+async function showDefaultPhoto() {
+    const user = await account.get();
+
+    const image =
+        $("profilePhoto") ||
+        $("avatarImage");
+
+    if (!image) return;
+
+    image.onerror = null;
+
+    image.src = avatars.getInitials({
+        name: user.name || "Benutzer",
+        width: 256,
+        height: 256
+    });
+
+    image.hidden = false;
+
+    message("Standardavatar wird angezeigt.");
 }
 
 // PASSKEY LOGIN
@@ -152,7 +254,7 @@ async function passkeyLogin() {
             !PublicKeyCredential.parseRequestOptionsFromJSON
         ) {
             throw new Error(
-                "Dein Browser unterstützt die benötigte Passkey-Funktion nicht."
+                "Dieser Browser unterstützt Passkeys nicht."
             );
         }
 
@@ -186,8 +288,6 @@ async function passkeyLogin() {
             secret: token.secret
         });
 
-        await account.get();
-
         go("home");
 
     } catch (error) {
@@ -197,22 +297,16 @@ async function passkeyLogin() {
     }
 }
 
-// MFA
+// MFA LOGIN
 
 async function checkLogin() {
     try {
         await account.get();
 
-        sessionStorage.removeItem(
-            "ultimate-range-mfa-pending"
-        );
-
         go("home");
 
     } catch (error) {
-        if (
-            error.type === "user_more_factors_required"
-        ) {
+        if (error.type === "user_more_factors_required") {
             await startMfaLogin();
             return;
         }
@@ -222,8 +316,7 @@ async function checkLogin() {
 }
 
 async function startMfaLogin(factor = "totp") {
-    const factors =
-        await account.listMfaFactors();
+    const factors = await account.listMfaFactors();
 
     if (factor === "totp" && !factors.totp) {
         throw new Error(
@@ -281,59 +374,7 @@ async function completeMfaLogin() {
         otp: $("loginMfaCode").value.trim()
     });
 
-    await account.get();
-
-    sessionStorage.removeItem(
-        "ultimate-range-mfa-pending"
-    );
-
     go("home");
-}
-
-// PROFIL
-
-function showProfilePhoto(user) {
-    const image = $("profilePhoto");
-
-    if (!image) return;
-
-    image.onerror = () => {
-        image.onerror = null;
-
-        image.src = avatars.getInitials({
-            name: user.name || "User",
-            width: 256,
-            height: 256
-        });
-    };
-
-    image.src = avatars.getPhoto({
-        userId: user.$id,
-        width: 256,
-        height: 256
-    });
-}
-
-function showDefaultPhoto(user) {
-    const image = $("profilePhoto");
-
-    if (!image) return;
-
-    image.onerror = null;
-
-    image.src = avatars.getInitials({
-        name: user.name || "User",
-        width: 256,
-        height: 256
-    });
-}
-
-async function refreshProfilePhoto() {
-    const user = await account.get();
-
-    showProfilePhoto(user);
-
-    message("Profilbild aktualisiert.");
 }
 
 // E-MAIL
@@ -360,6 +401,7 @@ async function sendVerification() {
 async function requestRecovery() {
     await account.createRecovery({
         email: $("recoveryEmail").value.trim(),
+
         url: new URL(
             "forgot.html",
             location.href
@@ -543,12 +585,10 @@ function downloadRecoveryCodes() {
     );
 
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
 
     link.href = url;
-    link.download =
-        "ultimate-range-backupcodes.txt";
+    link.download = "ultimate-range-backupcodes.txt";
 
     document.body.appendChild(link);
 
@@ -620,6 +660,8 @@ document.addEventListener(
                 () => {
                     const area = $("moreProviders");
 
+                    if (!area) return;
+
                     area.hidden = !area.hidden;
 
                     moreButton.setAttribute(
@@ -627,17 +669,23 @@ document.addEventListener(
                         String(!area.hidden)
                     );
 
-                    $("moreArrow").textContent =
-                        area.hidden ? "+" : "−";
+                    if ($("moreArrow")) {
+                        $("moreArrow").textContent =
+                            area.hidden ? "+" : "−";
+                    }
                 }
             );
         }
+
+        // STARTSEITE
 
         if (page === "index") {
             account.get()
                 .then(() => go("home"))
                 .catch(() => {});
         }
+
+        // REGISTRIERUNG
 
         if (page === "register") {
             bindForm(
@@ -666,6 +714,8 @@ document.addEventListener(
             );
         }
 
+        // LOGIN
+
         if (page === "login") {
             bindForm(
                 "loginForm",
@@ -684,14 +734,15 @@ document.addEventListener(
                 completeMfaLogin
             );
 
-            $("passkeyLoginButton")
-                .addEventListener(
+            if ($("passkeyLoginButton")) {
+                $("passkeyLoginButton").addEventListener(
                     "click",
                     passkeyLogin
                 );
+            }
 
-            $("useAuthenticator")
-                .addEventListener(
+            if ($("useAuthenticator")) {
+                $("useAuthenticator").addEventListener(
                     "click",
                     async () => {
                         try {
@@ -701,9 +752,10 @@ document.addEventListener(
                         }
                     }
                 );
+            }
 
-            $("useRecovery")
-                .addEventListener(
+            if ($("useRecovery")) {
+                $("useRecovery").addEventListener(
                     "click",
                     async () => {
                         try {
@@ -714,17 +766,6 @@ document.addEventListener(
                             showError(error);
                         }
                     }
-                );
-
-            const params =
-                new URLSearchParams(
-                    location.search
-                );
-
-            if (params.has("oauth_error")) {
-                message(
-                    "OAuth-Anmeldung fehlgeschlagen. " +
-                    "Prüfe die Anbieter-Konfiguration in Appwrite."
                 );
             }
 
@@ -743,6 +784,8 @@ document.addEventListener(
                     }
                 });
         }
+
+        // PASSWORT VERGESSEN
 
         if (page === "forgot") {
             const params =
@@ -769,6 +812,8 @@ document.addEventListener(
             );
         }
 
+        // GESCHÜTZTE SEITEN
+
         if (
             ["home", "settings", "sicherheit"]
                 .includes(page)
@@ -777,60 +822,18 @@ document.addEventListener(
 
             if (!user) return;
 
-            if ($("username")) {
-                $("username").textContent =
-                    user.name || "Benutzer";
-            }
-
-            if ($("userEmail")) {
-                $("userEmail").textContent =
-                    user.email;
-            }
-
-            if ($("userId")) {
-                $("userId").textContent =
-                    user.$id;
-            }
-
-            if ($("profileName")) {
-                $("profileName").value =
-                    user.name || "";
-            }
-
-            if ($("profileEmail")) {
-                $("profileEmail").value =
-                    user.email;
-            }
-
-            if ($("emailStatus")) {
-                $("emailStatus").textContent =
-                    user.emailVerification
-                        ? "Bestätigt"
-                        : "Nicht bestätigt";
-            }
-
-            if ($("mfaInfo")) {
-                $("mfaInfo").textContent =
-                    user.mfa
-                        ? "Aktiv"
-                        : "Inaktiv";
-            }
-
-            if ($("profilePhoto")) {
-                showProfilePhoto(user);
-            }
+            await loadProfile(user);
 
             if (page === "sicherheit") {
                 $("mfaStatus").textContent =
                     user.mfa ? "Aktiv" : "Inaktiv";
 
-                $("mfaActive").hidden =
-                    !user.mfa;
-
-                $("mfaStart").hidden =
-                    user.mfa;
+                $("mfaActive").hidden = !user.mfa;
+                $("mfaStart").hidden = user.mfa;
             }
         }
+
+        // EINSTELLUNGEN
 
         if (page === "settings") {
             bindForm(
@@ -842,13 +845,13 @@ document.addEventListener(
                                 .value.trim()
                         });
 
-                    showProfilePhoto(user);
+                    await loadProfile(user);
 
                     message("Profil gespeichert.");
                 }
             );
 
-            $("refreshPhoto").addEventListener(
+            $("refreshPhoto")?.addEventListener(
                 "click",
                 async () => {
                     try {
@@ -859,18 +862,11 @@ document.addEventListener(
                 }
             );
 
-            $("defaultPhoto").addEventListener(
+            $("defaultPhoto")?.addEventListener(
                 "click",
                 async () => {
                     try {
-                        const user =
-                            await account.get();
-
-                        showDefaultPhoto(user);
-
-                        message(
-                            "Standardavatar wird angezeigt."
-                        );
+                        await showDefaultPhoto();
                     } catch (error) {
                         showError(error);
                     }
@@ -878,17 +874,18 @@ document.addEventListener(
             );
 
             $("sendVerificationButton")
-                .addEventListener(
+                ?.addEventListener(
                     "click",
                     sendVerification
                 );
 
-            $("logoutButton")
-                .addEventListener(
-                    "click",
-                    logout
-                );
+            $("logoutButton")?.addEventListener(
+                "click",
+                logout
+            );
         }
+
+        // SICHERHEIT
 
         if (page === "sicherheit") {
             bindForm(
@@ -995,17 +992,16 @@ document.addEventListener(
             );
         }
 
+        // E-MAIL BESTÄTIGEN
+
         if (page === "verify") {
             const params =
                 new URLSearchParams(
                     location.search
                 );
 
-            const userId =
-                params.get("userId");
-
-            const secret =
-                params.get("secret");
+            const userId = params.get("userId");
+            const secret = params.get("secret");
 
             if (!userId || !secret) {
                 message(
