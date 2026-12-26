@@ -42,10 +42,10 @@ jobs:
           endpoint = os.environ.get("APPWRITE_ENDPOINT", "").strip()
 
           if not project_id:
-              raise SystemExit("Fehler: GitHub Secret CLIENT_ID fehlt.")
+              raise SystemExit("CLIENT_ID fehlt.")
 
           if not endpoint.startswith("https://"):
-              raise SystemExit("Fehler: GitHub Secret API muss eine HTTPS-URL sein.")
+              raise SystemExit("API muss HTTPS verwenden.")
 
           config = {
               "projectId": project_id,
@@ -58,8 +58,6 @@ jobs:
               ";\n",
               encoding="utf-8"
           )
-
-          print("Appwrite-Konfiguration erstellt.")
           PY
 
       - name: Prepare website
@@ -77,10 +75,10 @@ jobs:
             forgot.html \
             passkeys.html \
             passkey-login.html \
+            oauth-callback.html \
             app.js \
             appwrite.js \
             passkeys.js \
-            profile.js \
             theme.js \
             style.css \
             warn_aera.css \
@@ -95,9 +93,6 @@ jobs:
           done
 
           touch _site/.nojekyll
-
-          echo "Website vorbereitet."
-          ls -la _site
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
