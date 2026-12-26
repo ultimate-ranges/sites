@@ -7,10 +7,8 @@ let recoveryCodes = [];
 let authenticatorVerified = false;
 
 function message(text) {
-    const element = $("message");
-
-    if (element) {
-        element.textContent = text;
+    if ($("message")) {
+        $("message").textContent = text;
     }
 }
 
@@ -26,7 +24,6 @@ function bindForm(id, callback) {
         event.preventDefault();
 
         const button = form.querySelector('[type="submit"]');
-
         if (button) button.disabled = true;
 
         try {
@@ -40,7 +37,7 @@ function bindForm(id, callback) {
 }
 
 async function currentUser() {
-    return await account.get();
+    return account.get();
 }
 
 async function requireLogin() {
@@ -56,7 +53,7 @@ async function requireLogin() {
             return null;
         }
 
-        message("Fehler: " + error.message);
+        message(error.message);
         return null;
     }
 }
@@ -91,7 +88,7 @@ function oauthLogin(provider) {
 
     account.createOAuth2Session({
         provider: providers[provider],
-        success: new URL("home.html", location.href).href,
+        success: new URL("login.html", location.href).href,
         failure: new URL("login.html", location.href).href
     });
 }
@@ -112,23 +109,34 @@ async function checkLogin() {
     }
 }
 
-async function startMfaLogin() {
-    $("normalLogin").hidden = true;
-    $("mfaLogin").hidden = false;
-
+async function startMfaLogin(factor = "totp") {
     const factors = await account.listMfaFactors();
 
-    if (!factors.totp) {
-        throw new Error("Kein Authenticator verfügbar.");
+    if (factor === "totp" && !factors.totp) {
+        throw new Error("Kein Authenticator eingerichtet.");
+    }
+
+    if (factor === "recoverycode" && !factors.recoveryCode) {
+        throw new Error("Keine Wiederherstellungscodes verfügbar.");
     }
 
     const challenge = await account.createMfaChallenge({
-        factor: "totp"
+        factor
     });
 
     mfaChallengeId = challenge.$id;
 
-    message("Authenticator-Code eingeben.");
+    $("normalLogin").hidden = true;
+    $("mfaLogin").hidden = false;
+
+    $("loginMfaCode").value = "";
+
+    $("mfaCodeLabel").textContent =
+        factor === "totp"
+            ? "Authenticator-Code"
+            : "Wiederherstellungscode";
+
+    message("");
 }
 
 async function completeMfaLogin() {
@@ -144,25 +152,7 @@ async function completeMfaLogin() {
     });
 
     await account.get();
-
     go("home");
-}
-
-async function useRecoveryCode() {
-    const challenge = await account.createMfaChallenge({
-        factor: "recoverycode"
-    });
-
-    mfaChallengeId = challenge.$id;
-
-    $("loginMfaCode").value = "";
-    $("loginMfaCode").removeAttribute("pattern");
-
-    document.querySelector(
-        'label[for="loginMfaCode"]'
-    ).textContent = "Wiederherstellungscode";
-
-    message("Wiederherstellungscode eingeben.");
 }
 
 // E-Mail
@@ -179,30 +169,59 @@ async function sendVerification() {
     }
 }
 
+// Passwort-Wiederherstellung
+
 async function requestRecovery() {
     await account.createRecovery({
         email: $("recoveryEmail").value.trim(),
-        url: new URL("login.html", location.href).href
+        url: new URL("forgot.html", location.href).href
     });
 
-    message("Wiederherstellungs-E-Mail angefordert.");
+    message("Falls die Adresse registriert ist, prüfe dein Postfach.");
 }
 
-// Authenticator einrichten
+async function resetPassword() {
+    const params = new URLSearchParams(location.search);
+
+    const userId = params.get("userId");
+    const secret = params.get("secret");
+
+    if (!userId || !secret) {
+        throw new Error("Ungültiger Wiederherstellungslink.");
+    }
+
+    const password = $("resetPassword").value;
+    const confirm = $("resetConfirm").value;
+
+    if (password !== confirm) {
+        throw new Error("Passwörter stimmen nicht überein.");
+    }
+
+    await account.updateRecovery({
+        userId,
+        secret,
+        password
+    });
+
+    $("resetForm").reset();
+
+    history.replaceState({}, "", "forgot.html");
+
+    message("Passwort geändert. Du kannst dich anmelden.");
+}
+
+// Authenticator
 
 async function setupAuthenticator() {
-    message("Authenticator wird vorbereitet ...");
-
     const factors = await account.listMfaFactors();
 
     if (factors.totp) {
-        message("Ein Authenticator ist bereits eingerichtet.");
-        return;
+        throw new Error("Authenticator bereits eingerichtet.");
     }
 
-    // Wiederherstellungscodes zuerst erzeugen.
-    const codes = await account.createMfaRecoveryCodes();
+    message("Authenticator wird vorbereitet ...");
 
+    const codes = await account.createMfaRecoveryCodes();
     recoveryCodes = codes.recoveryCodes;
 
     const authenticator = await account.createMfaAuthenticator({
@@ -243,7 +262,7 @@ async function verifyAuthenticator() {
 
     $("recoveryCodes").textContent = recoveryCodes.join("\n");
 
-    message("Authenticator bestätigt. Sichere deine Wiederherstellungscodes.");
+    message("Authenticator bestätigt.");
 }
 
 async function enableMfa() {
@@ -252,7 +271,7 @@ async function enableMfa() {
     }
 
     if (!$("codesSaved").checked) {
-        throw new Error("Bitte Wiederherstellungscodes sichern.");
+        throw new Error("Wiederherstellungscodes sichern.");
     }
 
     await account.updateMFA({
@@ -266,7 +285,21 @@ async function enableMfa() {
     $("mfaActive").hidden = false;
     $("mfaStatus").textContent = "Aktiv";
 
-    message("Zwei-Faktor-Authentifizierung aktiviert.");
+    message("2FA aktiviert.");
+}
+
+async function disableMfa() {
+    if (!confirm("2FA wirklich deaktivieren?")) return;
+
+    await account.updateMFA({
+        mfa: false
+    });
+
+    $("mfaActive").hidden = true;
+    $("mfaStart").hidden = false;
+    $("mfaStatus").textContent = "Inaktiv";
+
+    message("2FA deaktiviert.");
 }
 
 function downloadRecoveryCodes() {
@@ -278,7 +311,6 @@ function downloadRecoveryCodes() {
     );
 
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
 
     link.href = url;
@@ -291,23 +323,42 @@ function downloadRecoveryCodes() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Seiten initialisieren
+// Seiten
 
-document.addEventListener("DOMContentLoaded", async () => {
+document.addEventListener("DOMContentLoaded", () => {
     const page = document.body.dataset.page;
 
-    // Startseite
+    // Unabhängige UI-Buttons sofort aktivieren
 
-    if (page === "index") {
-        try {
-            await currentUser();
-            go("home");
-        } catch {
-            // Besucher bleibt auf der Startseite.
-        }
+    const moreButton = $("moreOptionsButton");
+
+    if (moreButton) {
+        moreButton.addEventListener("click", () => {
+            const area = $("moreProviders");
+            const open = area.hidden;
+
+            area.hidden = !open;
+
+            moreButton.setAttribute(
+                "aria-expanded",
+                String(open)
+            );
+
+            $("moreArrow").textContent = open ? "−" : "+";
+        });
     }
 
-    // Registrierung
+    document.querySelectorAll("[data-oauth]").forEach(button => {
+        button.addEventListener("click", () => {
+            oauthLogin(button.dataset.oauth);
+        });
+    });
+
+    if (page === "index") {
+        currentUser()
+            .then(() => go("home"))
+            .catch(() => {});
+    }
 
     if (page === "register") {
         bindForm("registerForm", async () => {
@@ -330,8 +381,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // Login
-
     if (page === "login") {
         bindForm("loginForm", async () => {
             await account.createEmailPasswordSession({
@@ -346,52 +395,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         $("useRecovery").addEventListener("click", async () => {
             try {
-                await useRecoveryCode();
+                await startMfaLogin("recoverycode");
             } catch (error) {
                 message(error.message);
             }
         });
 
-        $("moreOptionsButton").addEventListener("click", () => {
-            const open = $("moreProviders").hidden;
-
-            $("moreProviders").hidden = !open;
-
-            $("moreOptionsButton").setAttribute(
-                "aria-expanded",
-                String(open)
-            );
-
-            $("moreArrow").textContent = open ? "−" : "+";
-        });
-
-        $("recoveryButton").addEventListener("click", () => {
-            $("recoveryArea").hidden = !$("recoveryArea").hidden;
-        });
-
-        bindForm("recoveryForm", requestRecovery);
-
-        const params = new URLSearchParams(location.search);
-
-        if (params.has("userId") && params.has("secret")) {
-            $("resetArea").hidden = false;
-
-            bindForm("resetForm", async () => {
-                await account.updateRecovery({
-                    userId: params.get("userId"),
-                    secret: params.get("secret"),
-                    password: $("resetPassword").value
-                });
-
-                message("Passwort erfolgreich geändert.");
-
-                history.replaceState({}, "", "login.html");
-            });
-        } else {
+        $("useAuthenticator").addEventListener("click", async () => {
             try {
-                await account.get();
-                go("home");
+                await startMfaLogin("totp");
             } catch (error) {
+                message(error.message);
+            }
+        });
+
+        account.get()
+            .then(() => go("home"))
+            .catch(async error => {
                 if (error.type === "user_more_factors_required") {
                     try {
                         await startMfaLogin();
@@ -399,54 +419,59 @@ document.addEventListener("DOMContentLoaded", async () => {
                         message(mfaError.message);
                     }
                 }
-            }
-        }
+            });
     }
 
-    // Geschützte Seiten
+    if (page === "forgot") {
+        const params = new URLSearchParams(location.search);
+
+        if (params.has("userId") && params.has("secret")) {
+            $("forgotRequest").hidden = true;
+            $("forgotReset").hidden = false;
+        }
+
+        bindForm("recoveryForm", requestRecovery);
+        bindForm("resetForm", resetPassword);
+    }
 
     if (["home", "settings", "sicherheit"].includes(page)) {
-        const user = await requireLogin();
+        requireLogin().then(user => {
+            if (!user) return;
 
-        if (!user) return;
-
-        if ($("username")) {
-            $("username").textContent = user.name || "Benutzer";
-        }
-
-        if ($("userEmail")) {
-            $("userEmail").textContent = user.email;
-        }
-
-        if ($("userId")) {
-            $("userId").textContent = user.$id;
-        }
-
-        if ($("profileName")) {
-            $("profileName").value = user.name || "";
-        }
-
-        if ($("profileEmail")) {
-            $("profileEmail").value = user.email;
-        }
-
-        if ($("emailStatus")) {
-            $("emailStatus").textContent =
-                user.emailVerification ? "Bestätigt" : "Nicht bestätigt";
-        }
-
-        if (page === "sicherheit") {
-            $("mfaStatus").textContent = user.mfa ? "Aktiv" : "Inaktiv";
-
-            if (user.mfa) {
-                $("mfaActive").hidden = false;
-            } else {
-                $("mfaStart").hidden = false;
+            if ($("username")) {
+                $("username").textContent = user.name || "Benutzer";
             }
-        }
-    }
 
-    // Einstellungen
+            if ($("userEmail")) {
+                $("userEmail").textContent = user.email;
+            }
+
+            if ($("userId")) {
+                $("userId").textContent = user.$id;
+            }
+
+            if ($("profileName")) {
+                $("profileName").value = user.name || "";
+            }
+
+            if ($("profileEmail")) {
+                $("profileEmail").value = user.email;
+            }
+
+            if ($("emailStatus")) {
+                $("emailStatus").textContent =
+                    user.emailVerification ? "Bestätigt" : "Nicht bestätigt";
+            }
+
+            if (page === "sicherheit") {
+                $("mfaStatus").textContent =
+                    user.mfa ? "Aktiv" : "Inaktiv";
+
+                $("mfaActive").hidden = !user.mfa;
+                $("mfaStart").hidden = user.mfa;
+            }
+        });
+    }
 
     if (page === "settings") {
         bindForm("profileForm", async () => {
@@ -458,8 +483,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // Sicherheit
-
     if (page === "sicherheit") {
         bindForm("passwordForm", async () => {
             await account.updatePassword({
@@ -468,7 +491,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
 
             $("passwordForm").reset();
-
             message("Passwort geändert.");
         });
 
@@ -502,9 +524,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                 message(error.message);
             }
         });
-    }
 
-    // E-Mail bestätigen
+        $("disableMfa").addEventListener("click", async () => {
+            try {
+                await disableMfa();
+            } catch (error) {
+                message(error.message);
+            }
+        });
+    }
 
     if (page === "verify") {
         const params = new URLSearchParams(location.search);
@@ -517,17 +545,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        try {
-            await account.updateVerification({
-                userId,
-                secret
+        account.updateVerification({ userId, secret })
+            .then(() => {
+                message("E-Mail erfolgreich bestätigt.");
+                history.replaceState({}, "", "verify_email.html");
+            })
+            .catch(error => {
+                message("Bestätigung fehlgeschlagen: " + error.message);
             });
-
-            message("E-Mail erfolgreich bestätigt.");
-
-            history.replaceState({}, "", "verify_email.html");
-        } catch (error) {
-            message("Bestätigung fehlgeschlagen: " + error.message);
-        }
     }
 });
