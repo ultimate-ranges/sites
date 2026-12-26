@@ -4,112 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>2FA | Ultimate-Range</title>
-
+    <title>Anmeldung | Ultimate-Range</title>
     <link rel="stylesheet" href="style.css">
-    <script src="theme.js"></script>
-
-    <style>
-        .auth-box {
-            max-width: 460px;
-            margin: 50px auto;
-        }
-
-        [hidden] {
-            display: none !important;
-        }
-
-        .auth-actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 15px;
-        }
-
-        .auth-actions button {
-            flex: 1;
-        }
-
-        #message {
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
-    </style>
 </head>
 
 <body>
 
-<main class="auth-box">
+<main>
     <section class="card">
-
-        <h1>Ultimate-Range</h1>
-
-        <div id="loadingArea">
-            <h2>Anmeldung</h2>
-            <p>Deine Anmeldung wird abgeschlossen ...</p>
-        </div>
-
-        <div id="mfaArea" hidden>
-
-            <h2>Zwei-Faktor-Authentifizierung</h2>
-
-            <p>
-                Bestätige deine Anmeldung mit einem
-                Authenticator-Code.
-            </p>
-
-            <form id="mfaForm">
-
-                <label for="mfaCode" id="codeLabel">
-                    Authenticator-Code
-                </label>
-
-                <input
-                    id="mfaCode"
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="one-time-code"
-                    required
-                >
-
-                <button
-                    id="verifyButton"
-                    type="submit"
-                    class="full"
-                >
-                    Bestätigen
-                </button>
-
-            </form>
-
-            <div class="auth-actions">
-
-                <button
-                    id="totpButton"
-                    type="button"
-                    class="btn-outline"
-                >
-                    Authenticator
-                </button>
-
-                <button
-                    id="recoveryButton"
-                    type="button"
-                    class="btn-outline"
-                >
-                    Backupcode
-                </button>
-
-            </div>
-
-        </div>
-
-        <p id="message" role="status"></p>
-
-        <a href="login.html">
-            Zurück zur Anmeldung
-        </a>
-
+        <h1>Anmeldung wird abgeschlossen ...</h1>
+        <p id="status">Bitte warten.</p>
+        <a href="login.html">Zur Anmeldung</a>
     </section>
 </main>
 
@@ -120,126 +25,49 @@
 <script>
 "use strict";
 
-const $ = id => document.getElementById(id);
-
-let challengeId = null;
-let selectedFactor = "totp";
-let initializing = false;
-
-function showMessage(text) {
-    $("message").textContent = text;
-}
-
-function showError(error) {
-    console.error("Ultimate-Range MFA:", error);
-
-    showMessage(
-        "Fehler: " +
-        (error.message || "Unbekannter Fehler") +
-        (error.code ? " (" + error.code + ")" : "")
-    );
-}
-
-function requiresMfa(error) {
-    return (
-        error?.type === "user_more_factors_required" ||
-        (
-            error?.code === 401 &&
-            /more factors/i.test(error.message || "")
-        )
-    );
-}
-
-function displayMfa() {
-    $("loadingArea").hidden = true;
-    $("mfaArea").hidden = false;
-}
-
-async function finishLogin() {
-    await account.get();
-
-    location.replace("home.html");
-}
-
-async function startChallenge(factor = "totp") {
-    selectedFactor = factor;
-
-    displayMfa();
-
-    $("codeLabel").textContent =
-        factor === "totp"
-            ? "Authenticator-Code"
-            : "Wiederherstellungscode";
-
-    $("mfaCode").value = "";
-
-    showMessage("Sicherheitsprüfung wird vorbereitet ...");
-
-    const challenge = await account.createMfaChallenge({
-        factor
-    });
-
-    challengeId = challenge.$id;
-
-    showMessage("Bitte gib deinen Code ein.");
-
-    $("mfaCode").focus();
-}
-
-async function requireSecondFactor() {
-    displayMfa();
-
-    try {
-        await startChallenge("totp");
-    } catch (error) {
-        showError(error);
-
-        showMessage(
-            "Die 2FA-Abfrage ist geöffnet, aber die " +
-            "Authenticator-Challenge konnte nicht gestartet werden: " +
-            error.message
-        );
-    }
-}
-
-async function initializeLogin() {
-    if (initializing) return;
-
-    initializing = true;
+(async () => {
+    const status = document.getElementById("status");
 
     const params = new URLSearchParams(location.search);
 
     const userId = params.get("userId");
     const secret = params.get("secret");
 
-    history.replaceState(
-        {},
-        "",
-        location.pathname
-    );
+    history.replaceState({}, "", location.pathname);
+
+    if (!userId || !secret) {
+        status.textContent = "Anmeldedaten fehlen.";
+        return;
+    }
+
+    function requiresMfa(error) {
+        return (
+            error?.type === "user_more_factors_required" ||
+            (
+                error?.code === 401 &&
+                /more factors/i.test(error.message || "")
+            )
+        );
+    }
 
     try {
-        if (userId && secret) {
-            try {
-                await account.createSession({
-                    userId,
-                    secret
-                });
-            } catch (error) {
-                if (requiresMfa(error)) {
-                    await requireSecondFactor();
-                    return;
-                }
-
-                throw error;
-            }
+        try {
+            await account.createSession({
+                userId,
+                secret
+            });
+        } catch (error) {
+            if (!requiresMfa(error)) throw error;
         }
 
         try {
-            await finishLogin();
+            await account.get();
+
+            location.replace("home.html");
+
         } catch (error) {
             if (requiresMfa(error)) {
-                await requireSecondFactor();
+                location.replace("login.html?mfa=1");
                 return;
             }
 
@@ -247,74 +75,15 @@ async function initializeLogin() {
         }
 
     } catch (error) {
-        $("loadingArea").hidden = true;
-        showError(error);
-    }
-}
-
-async function verifyCode(event) {
-    event.preventDefault();
-
-    const button = $("verifyButton");
-    button.disabled = true;
-
-    try {
-        if (!challengeId) {
-            await startChallenge(selectedFactor);
+        if (requiresMfa(error)) {
+            location.replace("login.html?mfa=1");
+            return;
         }
 
-        const code = $("mfaCode").value.trim();
-
-        if (!code) {
-            throw new Error(
-                "Bitte einen Code eingeben."
-            );
-        }
-
-        showMessage("Code wird überprüft ...");
-
-        await account.updateMfaChallenge({
-            challengeId,
-            otp: code
-        });
-
-        await finishLogin();
-
-    } catch (error) {
-        showError(error);
-    } finally {
-        button.disabled = false;
+        status.textContent =
+            "Anmeldung fehlgeschlagen: " + error.message;
     }
-}
-
-$("mfaForm").addEventListener(
-    "submit",
-    verifyCode
-);
-
-$("totpButton").addEventListener(
-    "click",
-    async () => {
-        try {
-            await startChallenge("totp");
-        } catch (error) {
-            showError(error);
-        }
-    }
-);
-
-$("recoveryButton").addEventListener(
-    "click",
-    async () => {
-        try {
-            await startChallenge("recoverycode");
-        } catch (error) {
-            showError(error);
-        }
-    }
-);
-
-initializeLogin();
+})();
 </script>
 
 </body>
