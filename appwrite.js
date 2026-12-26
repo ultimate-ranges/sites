@@ -1,3 +1,7 @@
+if (!window.APPWRITE_CONFIG) {
+    throw new Error("Appwrite-Konfiguration fehlt.");
+}
+
 const client = new Appwrite.Client();
 
 client
