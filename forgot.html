@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passwort zurücksetzen | Ultimate-Range</title>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+
+<body data-page="forgot">
+
+<main class="center">
+<div class="card">
+
+    <section id="forgotRequest">
+        <h1>Passwort vergessen?</h1>
+
+        <form id="recoveryForm">
+            <label for="recoveryEmail">E-Mail-Adresse</label>
+
+            <input
+                id="recoveryEmail"
+                type="email"
+                autocomplete="email"
+                required
+            >
+
+            <button type="submit" class="full">
+                Link anfordern
+            </button>
+        </form>
+    </section>
+
+    <section id="forgotReset" hidden>
+        <h1>Neues Passwort</h1>
+
+        <form id="resetForm">
+            <label for="resetPassword">Neues Passwort</label>
+
+            <input
+                id="resetPassword"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            >
+
+            <label for="resetConfirm">Passwort bestätigen</label>
+
+            <input
+                id="resetConfirm"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            >
+
+            <button type="submit" class="full">
+                Passwort speichern
+            </button>
+        </form>
+    </section>
+
+    <p id="message" class="message" role="status"></p>
+
+    <div class="links">
+        <a href="login.html">Zur Anmeldung</a>
+    </div>
+
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
