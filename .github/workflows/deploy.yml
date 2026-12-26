@@ -1,4 +1,4 @@
-name: Deploy Appwrite Website
+name: Deploy AccountHub
 
 on:
   push:
@@ -24,10 +24,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Repository herunterladen
+      - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Appwrite Konfiguration erstellen
+      - name: Create Appwrite config
         env:
           APPWRITE_PROJECT_ID: ${{ secrets.CLIENT_ID }}
           APPWRITE_ENDPOINT: ${{ secrets.API }}
@@ -41,10 +41,10 @@ jobs:
           endpoint = os.environ["APPWRITE_ENDPOINT"].strip()
 
           if not project_id:
-              raise SystemExit("CLIENT_ID fehlt!")
+              raise SystemExit("CLIENT_ID fehlt")
 
           if not endpoint.startswith("https://"):
-              raise SystemExit("API muss ein HTTPS-Endpunkt sein!")
+              raise SystemExit("API muss ein HTTPS-Endpunkt sein")
 
           config = {
               "projectId": project_id,
@@ -58,24 +58,36 @@ jobs:
           )
           PY
 
-      - name: GitHub Pages konfigurieren
+      - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Website vorbereiten
+      - name: Prepare website
         run: |
           mkdir -p _site
 
-          find . -maxdepth 1 -type f \
-            \( -name '*.html' -o -name '*.css' -o -name '*.js' \) \
-            -exec cp {} _site/ \;
+          cp index.html _site/
+          cp login.html _site/
+          cp register.html _site/
+          cp home.html _site/
+          cp settings.html _site/
+          cp sicherheit.html _site/
+          cp verify_email.html _site/
+
+          cp style.css _site/
+          cp warn_aera.css _site/
+
+          cp theme.js _site/
+          cp app.js _site/
+          cp appwrite.js _site/
+          cp config.js _site/
 
           touch _site/.nojekyll
 
-      - name: Website hochladen
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
-      - name: Website veröffentlichen
+      - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
