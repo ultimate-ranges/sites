@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Passkey Login | Ultimate-Range</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+</head>
+
+<body>
+
+<main>
+    <section class="card">
+        <h1>Mit Passkey anmelden</h1>
+
+        <p>
+            Verwende Windows Hello, Fingerabdruck
+            oder deinen Sicherheitsschlüssel.
+        </p>
+
+        <button id="passkeyLoginButton" type="button">
+            Mit Passkey anmelden
+        </button>
+
+        <p id="message" class="message" role="status"></p>
+
+        <a href="login.html">
+            Andere Anmeldemethode
+        </a>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+
+<script>
+const button = document.getElementById("passkeyLoginButton");
+const message = document.getElementById("message");
+
+button.addEventListener("click", async () => {
+    button.disabled = true;
+
+    try {
+        if (
+            !window.PublicKeyCredential ||
+            !PublicKeyCredential.parseRequestOptionsFromJSON
+        ) {
+            throw new Error(
+                "Passkeys werden von diesem Browser nicht unterstützt."
+            );
+        }
+
+        message.textContent = "Passkey wird angefordert ...";
+
+        const challenge = await account.createPasskeyToken();
+
+        const credential = await navigator.credentials.get({
+            publicKey:
+                PublicKeyCredential.parseRequestOptionsFromJSON(
+                    challenge.publicKey
+                )
+        });
+
+        if (!credential) {
+            throw new Error("Anmeldung abgebrochen.");
+        }
+
+        const token = await account.updatePasskeyToken({
+            challengeId: challenge.$id,
+            credential: credential.toJSON()
+        });
+
+        await account.createSession({
+            userId: token.userId,
+            secret: token.secret
+        });
+
+        location.href = "home.html";
+
+    } catch (error) {
+        message.textContent =
+            "Anmeldung fehlgeschlagen: " + error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+</script>
+
+</body>
+</html>
