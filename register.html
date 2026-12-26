@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Registrieren | AccountHub</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+</head>
+
+<body data-page="register">
+
+<main class="center">
+    <div class="card">
+        <h1>Registrieren</h1>
+
+        <form id="registerForm">
+            <label for="name">Benutzername</label>
+
+            <input
+                id="name"
+                maxlength="128"
+                autocomplete="name"
+                required
+            >
+
+            <label for="email">E-Mail</label>
+
+            <input
+                id="email"
+                type="email"
+                autocomplete="email"
+                required
+            >
+
+            <label for="password">Passwort</label>
+
+            <input
+                id="password"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            >
+
+            <button class="full" type="submit">
+                Konto erstellen
+            </button>
+        </form>
+
+        <p id="message" class="message" role="status"></p>
+
+        <div class="links">
+            <a href="login.html">Bereits registriert?</a>
+            <a href="index.html">Zurück</a>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
