@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Anmelden | AccountHub</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+</head>
+
+<body data-page="login">
+
+<main class="center">
+    <div class="card">
+        <h1>Anmelden</h1>
+
+        <form id="loginForm">
+            <label for="email">E-Mail</label>
+
+            <input
+                id="email"
+                type="email"
+                autocomplete="email"
+                required
+            >
+
+            <label for="password">Passwort</label>
+
+            <input
+                id="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            >
+
+            <button class="full" type="submit">
+                Anmelden
+            </button>
+        </form>
+
+        <div class="oauth-divider">
+            <span>oder</span>
+        </div>
+
+        <div class="oauth-buttons">
+            <button
+                type="button"
+                class="oauth-btn"
+                onclick="oauthLogin('google')"
+            >
+                Google
+            </button>
+
+            <button
+                type="button"
+                class="oauth-btn"
+                onclick="oauthLogin('discord')"
+            >
+                Discord
+            </button>
+        </div>
+
+        <button
+            type="button"
+            class="more-options"
+            id="moreOptionsButton"
+            aria-expanded="false"
+            aria-controls="moreProviders"
+        >
+            Weitere Optionen
+            <span id="moreArrow">+</span>
+        </button>
+
+        <div id="moreProviders" class="more-providers" hidden>
+            <button
+                type="button"
+                class="oauth-btn"
+                onclick="oauthLogin('github')"
+            >
+                GitHub
+            </button>
+
+            <button
+                type="button"
+                class="oauth-btn"
+                onclick="oauthLogin('spotify')"
+            >
+                Spotify
+            </button>
+
+            <button
+                type="button"
+                class="oauth-btn"
+                onclick="oauthLogin('dropbox')"
+            >
+                Dropbox
+            </button>
+        </div>
+
+        <div class="links">
+            <button
+                type="button"
+                class="btn-outline"
+                id="recoveryButton"
+            >
+                Passwort vergessen?
+            </button>
+
+            <a href="register.html">Registrieren</a>
+        </div>
+
+        <section id="recoveryArea" hidden>
+            <div class="oauth-divider">
+                <span>Passwort zurücksetzen</span>
+            </div>
+
+            <form id="recoveryForm">
+                <label for="recoveryEmail">E-Mail</label>
+
+                <input
+                    id="recoveryEmail"
+                    type="email"
+                    required
+                >
+
+                <button type="submit" class="full">
+                    Link senden
+                </button>
+            </form>
+        </section>
+
+        <section id="resetArea" hidden>
+            <div class="oauth-divider">
+                <span>Neues Passwort</span>
+            </div>
+
+            <form id="resetForm">
+                <label for="resetPassword">Neues Passwort</label>
+
+                <input
+                    id="resetPassword"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+
+                <button type="submit" class="full">
+                    Passwort speichern
+                </button>
+            </form>
+        </section>
+
+        <p id="message" class="message" role="status"></p>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
