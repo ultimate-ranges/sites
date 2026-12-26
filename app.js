@@ -88,7 +88,7 @@ function oauthLogin(provider) {
 
     account.createOAuth2Session({
         provider: providers[provider],
-        success: new URL("login.html", location.href).href,
+        success: new URL("home.html", location.href).href,
         failure: new URL("login.html", location.href).href
     });
 }
