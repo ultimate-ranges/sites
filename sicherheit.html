@@ -20,10 +20,37 @@
     <div class="stack">
 
         <section class="card">
+            <h2>Passkeys</h2>
+
+            <p>
+                Melde dich mit Windows Hello,
+                Fingerabdruck oder Sicherheitsschlüssel an.
+            </p>
+
+            <a
+                href="passkeys.html"
+                class="btn"
+            >
+                Passkey hinzufügen
+            </a>
+
+            <a
+                href="passkeys.html"
+                class="btn btn-outline"
+            >
+                Passkeys verwalten
+            </a>
+        </section>
+
+        <section class="card">
             <h2>Passwort ändern</h2>
 
             <form id="passwordForm">
-                <label for="oldPassword">Aktuelles Passwort</label>
+
+                <label for="oldPassword">
+                    Aktuelles Passwort
+                </label>
+
                 <input
                     id="oldPassword"
                     type="password"
@@ -31,7 +58,10 @@
                     required
                 >
 
-                <label for="newPassword">Neues Passwort</label>
+                <label for="newPassword">
+                    Neues Passwort
+                </label>
+
                 <input
                     id="newPassword"
                     type="password"
@@ -43,57 +73,58 @@
                 <button type="submit" class="full">
                     Passwort ändern
                 </button>
+
             </form>
 
-            <div class="links">
-                <a href="forgot.html">Passwort vergessen?</a>
-            </div>
+            <p>
+                <a href="forgot.html">
+                    Passwort vergessen?
+                </a>
+            </p>
         </section>
 
         <section class="card">
             <div class="row">
                 <h2>Zwei-Faktor-Authentifizierung</h2>
-                <span id="mfaStatus" class="status">Laden ...</span>
+
+                <span id="mfaStatus" class="status">
+                    Laden ...
+                </span>
             </div>
 
             <div id="mfaStart" hidden>
                 <button id="startMfa" type="button">
                     Authenticator einrichten
                 </button>
-
-                <button type="button" class="btn-outline" disabled>
-                    Mit Passkey bestätigen
-                </button>
             </div>
 
             <div id="mfaSetup" hidden>
-                <h2>Authenticator verbinden</h2>
+                <h3>Authenticator verbinden</h3>
 
                 <img
                     id="mfaQR"
                     alt="Authenticator QR-Code"
                     width="220"
                     height="220"
-                    style="max-width:100%;background:white;padding:12px;border-radius:12px"
                 >
 
-                <div class="links">
-                    <button id="showSecret" type="button" class="btn-outline">
-                        Schlüssel anzeigen
-                    </button>
-                </div>
+                <button
+                    id="showSecret"
+                    type="button"
+                    class="btn-outline"
+                >
+                    Schlüssel anzeigen
+                </button>
 
                 <div id="secretArea" hidden>
-                    <label>Einrichtungsschlüssel</label>
-
-                    <code
-                        id="mfaSecret"
-                        style="display:block;padding:14px;background:var(--input);border-radius:10px;overflow-wrap:anywhere"
-                    ></code>
+                    <code id="mfaSecret"></code>
                 </div>
 
                 <form id="verifyMfaForm">
-                    <label for="mfaCode">Authenticator-Code</label>
+
+                    <label for="mfaCode">
+                        Authenticator-Code
+                    </label>
 
                     <input
                         id="mfaCode"
@@ -105,35 +136,29 @@
                         required
                     >
 
-                    <button type="submit" class="full">
+                    <button type="submit">
                         Bestätigen
                     </button>
+
                 </form>
             </div>
 
             <div id="recoveryArea" hidden>
-                <h2>Wiederherstellungscodes</h2>
+                <h3>Backupcodes sichern</h3>
 
-                <p>Speichere die Codes an einem sicheren Ort.</p>
+                <pre id="recoveryCodes"></pre>
 
-                <pre
-                    id="recoveryCodes"
-                    style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--input);padding:18px;border-radius:12px"
-                ></pre>
+                <button id="copyCodes" type="button">
+                    Kopieren
+                </button>
 
-                <div class="links">
-                    <button id="copyCodes" type="button">
-                        Kopieren
-                    </button>
+                <button id="downloadCodes" type="button">
+                    Herunterladen
+                </button>
 
-                    <button id="downloadCodes" type="button" class="btn-outline">
-                        Herunterladen
-                    </button>
-
-                    <button id="printCodes" type="button" class="btn-outline">
-                        Drucken
-                    </button>
-                </div>
+                <button id="printCodes" type="button">
+                    Drucken
+                </button>
 
                 <label>
                     <input
@@ -141,13 +166,12 @@
                         type="checkbox"
                         style="width:auto"
                     >
-                    Codes sicher gespeichert
+                    Backupcodes sicher gespeichert
                 </label>
 
                 <button
                     id="enableMfa"
                     type="button"
-                    class="full"
                     disabled
                 >
                     2FA aktivieren
@@ -155,43 +179,27 @@
             </div>
 
             <div id="mfaActive" hidden>
-                <p>Authenticator aktiviert</p>
+                <p>2FA ist aktiviert.</p>
 
-                <button id="disableMfa" type="button" class="btn-danger">
+                <button
+                    id="disableMfa"
+                    type="button"
+                    class="btn-danger"
+                >
                     2FA deaktivieren
                 </button>
             </div>
         </section>
 
         <section class="card">
-            <h2>Wiederherstellung</h2>
+            <h2>Kontosicherheit</h2>
 
-            <button id="regenerateCodes" type="button" disabled>
-                Neue Wiederherstellungscodes
-            </button>
-
-            <p class="muted">
-                Die erneute Identitätsprüfung wird noch ergänzt.
-            </p>
-        </section>
-
-        <section class="card">
-            <h2>Passkeys</h2>
-
-            <button type="button" disabled>
-                Passkey hinzufügen
-            </button>
+            <a href="settings.html">
+                Zurück zu Einstellungen
+            </a>
         </section>
 
     </div>
-
-    <section class="warning-area">
-        <h2>Gefahrenbereich</h2>
-
-        <button type="button" class="warning-button" disabled>
-            Konto löschen
-        </button>
-    </section>
 
     <p id="message" class="message" role="status"></p>
 </main>
