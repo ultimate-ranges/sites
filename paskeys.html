@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Passkeys | Ultimate-Range</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+
+    <style>
+        .passkey-item {
+            padding: 18px;
+            border: 1px solid #8884;
+            border-radius: 12px;
+            margin: 12px 0;
+        }
+
+        .passkey-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .passkey-meta {
+            opacity: .75;
+            font-size: 14px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body data-page="passkeys">
+
+<main>
+    <h1>Passkeys</h1>
+
+    <div class="stack">
+
+        <section class="card" id="passkeyAccess">
+            <h2>Sicherheitsprüfung</h2>
+
+            <p>
+                Zur Verwaltung deiner Passkeys benötigst du
+                eine kürzlich bestätigte Anmeldung.
+            </p>
+
+            <button id="openPasskeys" type="button">
+                Passkey-Verwaltung öffnen
+            </button>
+        </section>
+
+        <div id="passkeyManagement" class="hidden">
+
+            <section class="card">
+                <h2>Neuen Passkey erstellen</h2>
+
+                <form id="createPasskeyForm">
+                    <label for="passkeyName">
+                        Name des Passkeys
+                    </label>
+
+                    <input
+                        id="passkeyName"
+                        type="text"
+                        maxlength="128"
+                        placeholder="Mein Windows-PC"
+                        required
+                    >
+
+                    <button type="submit">
+                        Passkey erstellen
+                    </button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>Deine Passkeys</h2>
+
+                <button id="refreshPasskeys" type="button">
+                    Aktualisieren
+                </button>
+
+                <div id="passkeyList">
+                    Laden ...
+                </div>
+            </section>
+
+        </div>
+
+        <a href="settings.html">
+            Zurück zu Einstellungen
+        </a>
+
+    </div>
+
+    <p id="message" class="message" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="passkeys.js"></script>
+
+</body>
+</html>
