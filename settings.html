@@ -54,6 +54,7 @@
             <h2>Profilbild</h2>
 
             <div class="photo-row">
+
                 <img
                     id="profilePhoto"
                     class="profile-photo"
@@ -64,6 +65,7 @@
 
                 <div>
                     <div class="photo-actions">
+
                         <button
                             id="refreshPhoto"
                             type="button"
@@ -78,13 +80,15 @@
                         >
                             Standardavatar anzeigen
                         </button>
+
                     </div>
 
                     <p class="muted">
-                        Das Profilbild wird aus deinem
-                        Appwrite-Benutzerkonto geladen.
+                        Das Profilbild wird automatisch
+                        aus deinem Appwrite-Konto geladen.
                     </p>
                 </div>
+
             </div>
         </section>
 
@@ -92,6 +96,7 @@
             <h2>Profil</h2>
 
             <form id="profileForm">
+
                 <label for="profileName">
                     Benutzername
                 </label>
@@ -116,6 +121,7 @@
                 <button type="submit" class="full">
                     Änderungen speichern
                 </button>
+
             </form>
         </section>
 
@@ -123,6 +129,7 @@
             <h2>Kontoinformationen</h2>
 
             <div class="profile-details">
+
                 <p>
                     Benutzer-ID:
                     <span id="userId">Laden ...</span>
@@ -137,6 +144,7 @@
                     2FA:
                     <span id="mfaInfo">Laden ...</span>
                 </p>
+
             </div>
 
             <button
@@ -151,9 +159,16 @@
             <h2>Passkeys</h2>
 
             <p>
-                Melde dich später mit Windows Hello,
-                Fingerabdruck oder einem Sicherheitsschlüssel an.
+                Verwalte deine gespeicherten Passkeys.
             </p>
+
+            <a href="passkeys.html" class="btn">
+                Passkeys verwalten
+            </a>
+        </section>
+
+        <section class="card">
+            <h2>Sicherheit</h2>
 
             <a href="sicherheit.html" class="btn btn-outline">
                 Sicherheitseinstellungen
@@ -163,14 +178,21 @@
         <section class="card">
             <h2>Konto</h2>
 
-            <button id="logoutButton" type="button">
+            <button
+                id="logoutButton"
+                type="button"
+            >
                 Abmelden
             </button>
         </section>
 
     </div>
 
-    <p id="message" class="message" role="status"></p>
+    <p
+        id="message"
+        class="message"
+        role="status"
+    ></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
