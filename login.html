@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>Anmelden | Ultimate-Range</title>
+    <title>Login | Ultimate-Range</title>
 
     <link rel="stylesheet" href="style.css">
     <script src="theme.js"></script>
@@ -19,28 +19,22 @@
             display: none !important;
         }
 
-        .login-buttons {
+        .buttons {
             display: grid;
             gap: 12px;
             margin-top: 18px;
         }
 
-        .login-buttons button {
+        .buttons button {
             width: 100%;
         }
 
-        .login-links {
+        .links {
             display: flex;
+            gap: 12px;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 12px;
             margin-top: 20px;
-        }
-
-        .divider {
-            text-align: center;
-            margin: 22px 0;
-            opacity: .65;
         }
 
         #message {
@@ -63,7 +57,7 @@
 
             <form id="loginForm">
 
-                <label for="email">E-Mail-Adresse</label>
+                <label for="email">E-Mail</label>
 
                 <input
                     id="email"
@@ -87,41 +81,35 @@
 
             </form>
 
-            <div class="divider">Oder</div>
+            <div class="buttons">
 
-            <div class="login-buttons">
-
-                <button id="passkeyLoginButton" type="button">
+                <button id="passkeyButton" type="button">
                     Mit Passkey anmelden
                 </button>
 
-                <button type="button" data-oauth="google">
-                    Mit Google anmelden
+                <button data-oauth="google" type="button">
+                    Google
                 </button>
 
-                <button type="button" data-oauth="discord">
-                    Mit Discord anmelden
+                <button data-oauth="discord" type="button">
+                    Discord
                 </button>
 
-                <button
-                    id="moreOptionsButton"
-                    type="button"
-                    aria-expanded="false"
-                >
-                    Weitere Optionen +
+                <button id="moreButton" type="button">
+                    Weitere Optionen
                 </button>
 
-                <div id="moreProviders" class="login-buttons" hidden>
+                <div id="moreProviders" class="buttons" hidden>
 
-                    <button type="button" data-oauth="github">
+                    <button data-oauth="github" type="button">
                         GitHub
                     </button>
 
-                    <button type="button" data-oauth="spotify">
+                    <button data-oauth="spotify" type="button">
                         Spotify
                     </button>
 
-                    <button type="button" data-oauth="dropbox">
+                    <button data-oauth="dropbox" type="button">
                         Dropbox
                     </button>
 
@@ -129,59 +117,54 @@
 
             </div>
 
-            <div class="login-links">
+            <div class="links">
                 <a href="forgot.html">Passwort vergessen?</a>
                 <a href="register.html">Registrieren</a>
             </div>
 
         </div>
 
-        <div id="mfaLogin" hidden>
+        <!-- 2FA IST ZUNÄCHST UNSICHTBAR -->
+
+        <div id="mfaArea" hidden>
 
             <h2>Zwei-Faktor-Authentifizierung</h2>
 
             <p>
-                Bitte bestätige deine Anmeldung mit
-                deiner Authenticator-App.
+                Bitte gib den Code deiner Authenticator-App ein.
             </p>
 
-            <form id="mfaLoginForm">
+            <form id="mfaForm">
 
-                <label for="loginMfaCode" id="mfaCodeLabel">
+                <label id="mfaLabel" for="mfaCode">
                     Authenticator-Code
                 </label>
 
                 <input
-                    id="loginMfaCode"
+                    id="mfaCode"
                     type="text"
                     inputmode="numeric"
                     autocomplete="one-time-code"
                     required
                 >
 
-                <button type="submit" class="full">
-                    Bestätigen
+                <button id="verifyMfa" type="submit" class="full">
+                    Code bestätigen
                 </button>
 
             </form>
 
-            <div class="login-links">
+            <div class="links">
 
-                <button id="useAuthenticator" type="button">
+                <button id="totpButton" type="button">
                     Authenticator
                 </button>
 
-                <button id="useRecovery" type="button">
+                <button id="recoveryButton" type="button">
                     Backupcode
                 </button>
 
             </div>
-
-            <p>
-                <a href="login.html">
-                    Zurück zur Anmeldung
-                </a>
-            </p>
 
         </div>
 
@@ -205,16 +188,7 @@ function showMessage(text) {
     $("message").textContent = text;
 }
 
-function showError(error) {
-    console.error(error);
-
-    showMessage(
-        "Fehler: " +
-        (error.message || "Unbekannter Fehler")
-    );
-}
-
-function requiresMfa(error) {
+function isMfaError(error) {
     return (
         error?.type === "user_more_factors_required" ||
         (
@@ -224,27 +198,29 @@ function requiresMfa(error) {
     );
 }
 
-function showMfa() {
-    $("normalLogin").hidden = true;
-    $("mfaLogin").hidden = false;
+function showError(error) {
+    console.error(error);
+
+    showMessage(
+        "Fehler: " +
+        (error.message || "Unbekannter Fehler")
+    );
 }
 
-async function finishLogin() {
-    await account.get();
-    location.replace("home.html");
+function showMfaArea() {
+    $("normalLogin").hidden = true;
+    $("mfaArea").hidden = false;
 }
 
 async function startMfa(factor = "totp") {
-    showMfa();
+    showMfaArea();
 
-    $("mfaCodeLabel").textContent =
+    $("mfaLabel").textContent =
         factor === "totp"
             ? "Authenticator-Code"
             : "Wiederherstellungscode";
 
-    $("loginMfaCode").value = "";
-
-    showMessage("Sicherheitsprüfung wird vorbereitet ...");
+    $("mfaCode").value = "";
 
     const challenge = await account.createMfaChallenge({
         factor
@@ -252,16 +228,22 @@ async function startMfa(factor = "totp") {
 
     challengeId = challenge.$id;
 
-    showMessage("Bitte gib deinen Code ein.");
+    showMessage("Bitte Code eingeben.");
 
-    $("loginMfaCode").focus();
+    $("mfaCode").focus();
 }
 
-async function handleLoginResult() {
+async function finishLogin() {
+    await account.get();
+
+    location.replace("home.html");
+}
+
+async function checkLogin() {
     try {
         await finishLogin();
     } catch (error) {
-        if (requiresMfa(error)) {
+        if (isMfaError(error)) {
             await startMfa();
             return;
         }
@@ -270,7 +252,7 @@ async function handleLoginResult() {
     }
 }
 
-// PASSWORT-LOGIN
+// E-MAIL + PASSWORT
 
 $("loginForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -281,10 +263,10 @@ $("loginForm").addEventListener("submit", async event => {
             password: $("password").value
         });
 
-        await handleLoginResult();
+        await checkLogin();
 
     } catch (error) {
-        if (requiresMfa(error)) {
+        if (isMfaError(error)) {
             try {
                 await startMfa();
             } catch (mfaError) {
@@ -296,12 +278,12 @@ $("loginForm").addEventListener("submit", async event => {
     }
 });
 
-// MFA BESTÄTIGEN
+// 2FA CODE
 
-$("mfaLoginForm").addEventListener("submit", async event => {
+$("mfaForm").addEventListener("submit", async event => {
     event.preventDefault();
 
-    const button = event.submitter;
+    const button = $("verifyMfa");
     button.disabled = true;
 
     try {
@@ -311,7 +293,7 @@ $("mfaLoginForm").addEventListener("submit", async event => {
 
         await account.updateMfaChallenge({
             challengeId,
-            otp: $("loginMfaCode").value.trim()
+            otp: $("mfaCode").value.trim()
         });
 
         await finishLogin();
@@ -323,7 +305,7 @@ $("mfaLoginForm").addEventListener("submit", async event => {
     }
 });
 
-$("useAuthenticator").addEventListener("click", async () => {
+$("totpButton").addEventListener("click", async () => {
     try {
         await startMfa("totp");
     } catch (error) {
@@ -331,7 +313,7 @@ $("useAuthenticator").addEventListener("click", async () => {
     }
 });
 
-$("useRecovery").addEventListener("click", async () => {
+$("recoveryButton").addEventListener("click", async () => {
     try {
         await startMfa("recoverycode");
     } catch (error) {
@@ -373,62 +355,18 @@ document.querySelectorAll("[data-oauth]").forEach(button => {
     });
 });
 
-$("moreOptionsButton").addEventListener("click", () => {
-    const area = $("moreProviders");
-    area.hidden = !area.hidden;
-
-    $("moreOptionsButton").setAttribute(
-        "aria-expanded",
-        String(!area.hidden)
-    );
+$("moreButton").addEventListener("click", () => {
+    $("moreProviders").hidden =
+        !$("moreProviders").hidden;
 });
 
-// PASSKEY LOGIN
+// PASSKEY
 
-$("passkeyLoginButton").addEventListener("click", async () => {
-    try {
-        if (
-            !window.PublicKeyCredential ||
-            !PublicKeyCredential.parseRequestOptionsFromJSON
-        ) {
-            throw new Error("Passkeys nicht unterstützt.");
-        }
-
-        const challenge = await account.createPasskeyToken();
-
-        const credential = await navigator.credentials.get({
-            publicKey:
-                PublicKeyCredential.parseRequestOptionsFromJSON(
-                    challenge.publicKey
-                )
-        });
-
-        if (!credential) {
-            throw new Error("Passkey-Anmeldung abgebrochen.");
-        }
-
-        const token = await account.updatePasskeyToken({
-            challengeId: challenge.$id,
-            credential: credential.toJSON()
-        });
-
-        try {
-            await account.createSession({
-                userId: token.userId,
-                secret: token.secret
-            });
-        } catch (error) {
-            if (!requiresMfa(error)) throw error;
-        }
-
-        await handleLoginResult();
-
-    } catch (error) {
-        showError(error);
-    }
+$("passkeyButton").addEventListener("click", () => {
+    location.href = "passkey-login.html";
 });
 
-// AUTOMATISCHE MFA-ERKENNUNG
+// AUTOMATISCH 2FA ERKENNEN
 
 (async () => {
     const params = new URLSearchParams(location.search);
@@ -439,9 +377,9 @@ $("passkeyLoginButton").addEventListener("click", async () => {
     }
 
     try {
-        await handleLoginResult();
+        await checkLogin();
     } catch (error) {
-        if (params.get("mfa") === "1") {
+        if (params.get("mfa") === "1" || isMfaError(error)) {
             try {
                 await startMfa();
             } catch (mfaError) {
