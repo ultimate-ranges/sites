@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -24,8 +25,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Create Appwrite config
         env:
@@ -37,14 +38,14 @@ jobs:
           import os
           from pathlib import Path
 
-          project_id = os.environ["APPWRITE_PROJECT_ID"].strip()
-          endpoint = os.environ["APPWRITE_ENDPOINT"].strip()
+          project_id = os.environ.get("APPWRITE_PROJECT_ID", "").strip()
+          endpoint = os.environ.get("APPWRITE_ENDPOINT", "").strip()
 
           if not project_id:
-              raise SystemExit("CLIENT_ID fehlt")
+              raise SystemExit("Fehler: GitHub Secret CLIENT_ID fehlt.")
 
           if not endpoint.startswith("https://"):
-              raise SystemExit("API muss ein HTTPS-Endpunkt sein")
+              raise SystemExit("Fehler: GitHub Secret API muss eine HTTPS-URL sein.")
 
           config = {
               "projectId": project_id,
@@ -53,42 +54,62 @@ jobs:
 
           Path("config.js").write_text(
               "window.APPWRITE_CONFIG = " +
-              json.dumps(config) + ";\n",
+              json.dumps(config) +
+              ";\n",
               encoding="utf-8"
           )
-          PY
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+          print("Appwrite-Konfiguration erstellt.")
+          PY
 
       - name: Prepare website
         run: |
           mkdir -p _site
 
-          cp index.html _site/
-          cp login.html _site/
-          cp register.html _site/
-          cp home.html _site/
-          cp settings.html _site/
-          cp sicherheit.html _site/
-          cp verify_email.html _site/
-          cp forgot.html _site/
-
-          cp style.css _site/
-          cp warn_aera.css _site/
-
-          cp theme.js _site/
-          cp app.js _site/
-          cp appwrite.js _site/
-          cp config.js _site/
+          for file in \
+            index.html \
+            login.html \
+            register.html \
+            home.html \
+            settings.html \
+            sicherheit.html \
+            verify_email.html \
+            forgot.html \
+            passkeys.html \
+            passkey-login.html \
+            app.js \
+            appwrite.js \
+            passkeys.js \
+            profile.js \
+            theme.js \
+            style.css \
+            warn_aera.css \
+            config.js
+          do
+            if [ -f "$file" ]; then
+              cp "$file" _site/
+              echo "Kopiert: $file"
+            else
+              echo "Nicht vorhanden: $file"
+            fi
+          done
 
           touch _site/.nojekyll
+
+          echo "Website vorbereitet."
+          ls -la _site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
 
-      - name: Deploy
+      - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
