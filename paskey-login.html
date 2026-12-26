@@ -14,36 +14,47 @@
 
 <main>
     <section class="card">
+
         <h1>Mit Passkey anmelden</h1>
 
         <p>
-            Verwende Windows Hello, Fingerabdruck
-            oder einen Sicherheitsschlüssel.
+            Verwende deinen gespeicherten Passkey,
+            Windows Hello oder einen Sicherheitsschlüssel.
         </p>
 
-        <button id="passkeyLoginButton" type="button">
+        <button
+            id="passkeyLoginButton"
+            type="button"
+        >
             Mit Passkey anmelden
         </button>
 
-        <p id="remainingInfo"></p>
-
-        <p id="message" class="message" role="status"></p>
+        <p
+            id="message"
+            class="message"
+            role="status"
+            aria-live="polite"
+        ></p>
 
         <a href="login.html">
             Andere Anmeldemethode
         </a>
+
     </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
-<script src="passkey-counter.js"></script>
 
 <script>
-const button = document.getElementById("passkeyLoginButton");
-const message = document.getElementById("message");
-const remainingInfo = document.getElementById("remainingInfo");
+const button = document.getElementById(
+    "passkeyLoginButton"
+);
+
+const message = document.getElementById(
+    "message"
+);
 
 button.addEventListener("click", async () => {
     button.disabled = true;
@@ -54,55 +65,52 @@ button.addEventListener("click", async () => {
             !PublicKeyCredential.parseRequestOptionsFromJSON
         ) {
             throw new Error(
-                "Passkeys werden nicht unterstützt."
+                "Passkeys werden von diesem Browser nicht unterstützt."
             );
         }
 
-        message.textContent = "Passkey wird angefordert ...";
+        message.textContent =
+            "Passkey wird angefordert ...";
 
-        const challenge = await account.createPasskeyToken();
+        const challenge =
+            await account.createPasskeyToken();
 
-        const credential = await navigator.credentials.get({
-            publicKey:
-                PublicKeyCredential.parseRequestOptionsFromJSON(
-                    challenge.publicKey
-                )
-        });
+        const options =
+            PublicKeyCredential.parseRequestOptionsFromJSON(
+                challenge.publicKey
+            );
+
+        const credential =
+            await navigator.credentials.get({
+                publicKey: options
+            });
 
         if (!credential) {
-            throw new Error("Anmeldung abgebrochen.");
+            throw new Error(
+                "Anmeldung abgebrochen."
+            );
         }
 
-        const token = await account.updatePasskeyToken({
-            challengeId: challenge.$id,
-            credential: credential.toJSON()
-        });
+        const token =
+            await account.updatePasskeyToken({
+                challengeId: challenge.$id,
+                credential: credential.toJSON()
+            });
 
         await account.createSession({
             userId: token.userId,
             secret: token.secret
         });
 
-        const result = registerPasskeyLogin(
-            token.userId
-        );
-
-        remainingInfo.textContent =
-            `Verbleibende Anmeldungen: ${result.remaining} / 10`;
-
-        if (!result.allowed) {
-            message.textContent =
-                "Erneute Verifizierung erforderlich.";
-
-            location.href = "passkeys.html";
-            return;
-        }
+        message.textContent =
+            "Erfolgreich angemeldet.";
 
         location.href = "home.html";
 
     } catch (error) {
         message.textContent =
-            "Anmeldung fehlgeschlagen: " + error.message;
+            "Anmeldung fehlgeschlagen: " +
+            error.message;
     } finally {
         button.disabled = false;
     }
