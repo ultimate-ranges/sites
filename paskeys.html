@@ -29,8 +29,10 @@
             font-size: 14px;
         }
 
-        .hidden {
-            display: none !important;
+        progress {
+            width: 100%;
+            height: 18px;
+            margin: 12px 0;
         }
     </style>
 </head>
@@ -42,56 +44,54 @@
 
     <div class="stack">
 
-        <section class="card" id="passkeyAccess">
-            <h2>Sicherheitsprüfung</h2>
+        <section class="card">
+            <h2>Nutzungsstatus</h2>
 
-            <p>
-                Zur Verwaltung deiner Passkeys benötigst du
-                eine kürzlich bestätigte Anmeldung.
+            <p id="counterStatus">
+                Laden ...
             </p>
 
-            <button id="openPasskeys" type="button">
-                Passkey-Verwaltung öffnen
+            <progress
+                id="counterProgress"
+                value="0"
+                max="10"
+            ></progress>
+
+            <button id="resetCounter" type="button">
+                Erneut verifizieren
             </button>
         </section>
 
-        <div id="passkeyManagement" class="hidden">
+        <section class="card">
+            <h2>Neuen Passkey erstellen</h2>
 
-            <section class="card">
-                <h2>Neuen Passkey erstellen</h2>
+            <form id="createPasskeyForm">
+                <label for="passkeyName">
+                    Passkey-Name
+                </label>
 
-                <form id="createPasskeyForm">
-                    <label for="passkeyName">
-                        Name des Passkeys
-                    </label>
+                <input
+                    id="passkeyName"
+                    placeholder="Mein Windows-PC"
+                    maxlength="128"
+                    required
+                >
 
-                    <input
-                        id="passkeyName"
-                        type="text"
-                        maxlength="128"
-                        placeholder="Mein Windows-PC"
-                        required
-                    >
-
-                    <button type="submit">
-                        Passkey erstellen
-                    </button>
-                </form>
-            </section>
-
-            <section class="card">
-                <h2>Deine Passkeys</h2>
-
-                <button id="refreshPasskeys" type="button">
-                    Aktualisieren
+                <button type="submit">
+                    Passkey erstellen
                 </button>
+            </form>
+        </section>
 
-                <div id="passkeyList">
-                    Laden ...
-                </div>
-            </section>
+        <section class="card">
+            <h2>Deine Passkeys</h2>
 
-        </div>
+            <button id="refreshPasskeys" type="button">
+                Aktualisieren
+            </button>
+
+            <div id="passkeyList"></div>
+        </section>
 
         <a href="settings.html">
             Zurück zu Einstellungen
@@ -105,7 +105,42 @@
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
+<script src="passkey-counter.js"></script>
 <script src="passkeys.js"></script>
+
+<script>
+let currentPasskeyUser = null;
+
+async function updateCounterDisplay() {
+    const user = await account.get();
+
+    currentPasskeyUser = user;
+
+    const data = getPasskeyCounter(user.$id);
+
+    document.getElementById("counterStatus").textContent =
+        `Verwendet: ${data.used} / 10 | ` +
+        `Verbleibend: ${10 - data.used}`;
+
+    document.getElementById("counterProgress").value =
+        data.used;
+}
+
+document.getElementById("resetCounter")
+    .addEventListener("click", async () => {
+        if (!currentPasskeyUser) return;
+
+        document.getElementById("message").textContent =
+            "Eine sichere erneute Verifizierung muss noch eingerichtet werden.";
+
+        // Absichtlich kein Reset ohne echte Identitätsprüfung.
+    });
+
+document.addEventListener(
+    "DOMContentLoaded",
+    updateCounterDisplay
+);
+</script>
 
 </body>
 </html>
