@@ -18,12 +18,14 @@
 
         <p>
             Verwende Windows Hello, Fingerabdruck
-            oder deinen Sicherheitsschlüssel.
+            oder einen Sicherheitsschlüssel.
         </p>
 
         <button id="passkeyLoginButton" type="button">
             Mit Passkey anmelden
         </button>
+
+        <p id="remainingInfo"></p>
 
         <p id="message" class="message" role="status"></p>
 
@@ -36,10 +38,12 @@
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
+<script src="passkey-counter.js"></script>
 
 <script>
 const button = document.getElementById("passkeyLoginButton");
 const message = document.getElementById("message");
+const remainingInfo = document.getElementById("remainingInfo");
 
 button.addEventListener("click", async () => {
     button.disabled = true;
@@ -50,7 +54,7 @@ button.addEventListener("click", async () => {
             !PublicKeyCredential.parseRequestOptionsFromJSON
         ) {
             throw new Error(
-                "Passkeys werden von diesem Browser nicht unterstützt."
+                "Passkeys werden nicht unterstützt."
             );
         }
 
@@ -78,6 +82,21 @@ button.addEventListener("click", async () => {
             userId: token.userId,
             secret: token.secret
         });
+
+        const result = registerPasskeyLogin(
+            token.userId
+        );
+
+        remainingInfo.textContent =
+            `Verbleibende Anmeldungen: ${result.remaining} / 10`;
+
+        if (!result.allowed) {
+            message.textContent =
+                "Erneute Verifizierung erforderlich.";
+
+            location.href = "passkeys.html";
+            return;
+        }
 
         location.href = "home.html";
 
