@@ -1,356 +1,341 @@
-const $ = id => document.getElementById(id);
+"use strict";
 
-let busy = false;
+(() => {
+    const $ = id => document.getElementById(id);
 
-function message(text) {
-    const element = $("message");
+    let creating = false;
 
-    if (element) {
-        element.textContent = text;
-    }
-}
-
-function formatDate(value) {
-    if (!value) {
-        return "Noch nie verwendet";
+    function showMessage(text) {
+        $("message").textContent = text;
     }
 
-    const date = new Date(value);
+    function showError(error) {
+        console.error("Passkey-Fehler:", error);
 
-    if (Number.isNaN(date.getTime())) {
-        return "Unbekannt";
-    }
-
-    return date.toLocaleString("de-DE", {
-        dateStyle: "medium",
-        timeStyle: "short"
-    });
-}
-
-function checkWebAuthn() {
-    if (
-        !window.PublicKeyCredential ||
-        !navigator.credentials ||
-        !PublicKeyCredential.parseCreationOptionsFromJSON
-    ) {
-        throw new Error(
-            "Dieser Browser unterstützt die benötigten Passkey-Funktionen nicht."
-        );
-    }
-}
-
-function handleError(error) {
-    if (error.type === "user_reauthentication_required") {
-        $("securityStatus").textContent =
-            "Erneute Anmeldung erforderlich.";
-
-        message(
-            "Deine letzte Sicherheitsbestätigung ist zu alt. " +
-            "Bitte melde dich erneut an."
-        );
-
-        return;
-    }
-
-    if (error.name === "NotAllowedError") {
-        message(
-            "Passkey-Vorgang abgebrochen oder nicht erlaubt."
-        );
-
-        return;
-    }
-
-    message(
-        "Fehler: " +
-        (error.message || "Unbekannter Fehler")
-    );
-}
-
-async function checkAccount() {
-    try {
-        const user = await account.get();
-
-        $("securityStatus").textContent =
-            "Angemeldet als " +
-            (user.name || user.email);
-
-        return user;
-    } catch (error) {
-        location.href = "login.html";
-        return null;
-    }
-}
-
-async function createPasskey(event) {
-    event.preventDefault();
-
-    if (busy) return;
-
-    busy = true;
-
-    const button = event.submitter;
-
-    if (button) {
-        button.disabled = true;
-    }
-
-    try {
-        checkWebAuthn();
-
-        const name = $("passkeyName").value.trim();
-
-        if (!name) {
-            throw new Error(
-                "Bitte einen Passkey-Namen eingeben."
+        if (
+            error.type === "user_reauthentication_required"
+        ) {
+            showMessage(
+                "Erneute Anmeldung erforderlich. " +
+                "Bitte melde dich neu an und versuche es direkt danach."
             );
-        }
-
-        message("Passkey wird vorbereitet ...");
-
-        const challenge = await account.createPasskey({
-            name
-        });
-
-        const options =
-            PublicKeyCredential.parseCreationOptionsFromJSON(
-                challenge.publicKey
-            );
-
-        const credential = await navigator.credentials.create({
-            publicKey: options
-        });
-
-        if (!credential) {
-            throw new Error(
-                "Keine Passkey-Bestätigung erhalten."
-            );
-        }
-
-        await account.updatePasskeyVerification({
-            passkeyId: challenge.passkeyId,
-            credential: credential.toJSON()
-        });
-
-        $("createPasskeyForm").reset();
-
-        message(
-            "Passkey erfolgreich erstellt: " + name
-        );
-
-        await loadPasskeys();
-
-    } catch (error) {
-        handleError(error);
-    } finally {
-        busy = false;
-
-        if (button) {
-            button.disabled = false;
-        }
-    }
-}
-
-function createText(tag, text, className = "") {
-    const element = document.createElement(tag);
-
-    element.textContent = text;
-
-    if (className) {
-        element.className = className;
-    }
-
-    return element;
-}
-
-async function renamePasskey(passkey) {
-    const newName = prompt(
-        "Neuer Name:",
-        passkey.name || ""
-    );
-
-    if (newName === null) return;
-
-    const name = newName.trim();
-
-    if (!name) {
-        message("Der Name darf nicht leer sein.");
-        return;
-    }
-
-    try {
-        await account.updatePasskey({
-            passkeyId: passkey.$id,
-            name
-        });
-
-        message("Passkey umbenannt.");
-
-        await loadPasskeys();
-
-    } catch (error) {
-        handleError(error);
-    }
-}
-
-async function deletePasskey(passkey) {
-    const confirmed = confirm(
-        `Passkey "${passkey.name || "Unbenannt"}" wirklich löschen?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-        await account.deletePasskey({
-            passkeyId: passkey.$id
-        });
-
-        message("Passkey gelöscht.");
-
-        await loadPasskeys();
-
-    } catch (error) {
-        handleError(error);
-    }
-}
-
-function renderPasskey(passkey) {
-    const item = document.createElement("div");
-
-    item.className = "passkey-item";
-
-    const title = createText(
-        "h3",
-        passkey.name || "Unbenannter Passkey"
-    );
-
-    const created = createText(
-        "p",
-        "Erstellt: " + formatDate(passkey.$createdAt),
-        "passkey-meta"
-    );
-
-    const lastUsed = createText(
-        "p",
-        "Letzter Login: " +
-        formatDate(passkey.lastUsedAt),
-        "passkey-meta"
-    );
-
-    const actions = document.createElement("div");
-
-    actions.className = "passkey-actions";
-
-    const renameButton = createText(
-        "button",
-        "Umbenennen"
-    );
-
-    renameButton.type = "button";
-
-    renameButton.addEventListener(
-        "click",
-        () => renamePasskey(passkey)
-    );
-
-    const deleteButton = createText(
-        "button",
-        "Löschen",
-        "danger-button"
-    );
-
-    deleteButton.type = "button";
-
-    deleteButton.addEventListener(
-        "click",
-        () => deletePasskey(passkey)
-    );
-
-    actions.append(
-        renameButton,
-        deleteButton
-    );
-
-    item.append(
-        title,
-        created,
-        lastUsed,
-        actions
-    );
-
-    return item;
-}
-
-async function loadPasskeys() {
-    const list = $("passkeyList");
-
-    list.textContent = "Laden ...";
-
-    try {
-        const result = await account.listPasskeys();
-
-        list.replaceChildren();
-
-        if (!result.passkeys.length) {
-            list.textContent =
-                "Du hast noch keine Passkeys eingerichtet.";
 
             return;
         }
 
-        for (const passkey of result.passkeys) {
-            list.appendChild(
-                renderPasskey(passkey)
+        showMessage(
+            "Fehler: " +
+            (error.message || "Unbekannter Fehler") +
+            (error.code ? ` (${error.code})` : "")
+        );
+    }
+
+    function formatDate(value) {
+        if (!value) {
+            return "Noch nie verwendet";
+        }
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return "Unbekannt";
+        }
+
+        return date.toLocaleString("de-DE", {
+            dateStyle: "medium",
+            timeStyle: "short"
+        });
+    }
+
+    function checkSupport() {
+        if (
+            !window.PublicKeyCredential ||
+            !navigator.credentials ||
+            !PublicKeyCredential.parseCreationOptionsFromJSON
+        ) {
+            throw new Error(
+                "Dein Browser unterstützt die benötigten Passkey-Funktionen nicht."
             );
         }
 
-    } catch (error) {
-        list.textContent =
-            "Passkeys konnten nicht geladen werden.";
-
-        handleError(error);
+        if (typeof account.createPasskey !== "function") {
+            throw new Error(
+                "Die geladene Appwrite-SDK-Version unterstützt createPasskey nicht."
+            );
+        }
     }
-}
 
-async function reauthenticate() {
-    const confirmed = confirm(
-        "Du wirst abgemeldet. " +
-        "Melde dich anschließend erneut an, " +
-        "um sicherheitskritische Änderungen vorzunehmen."
-    );
+    async function loadAccount() {
+        const user = await account.get();
 
-    if (!confirmed) return;
+        $("accountName").textContent =
+            user.name || "Benutzer";
 
-    try {
-        await account.deleteSession({
-            sessionId: "current"
-        });
+        $("accountEmail").textContent =
+            user.email || "";
 
-        location.href = "login.html";
-
-    } catch (error) {
-        handleError(error);
+        return user;
     }
-}
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const user = await checkAccount();
+    async function createPasskey(event) {
+        event.preventDefault();
 
-    if (!user) return;
+        if (creating) return;
 
-    $("createPasskeyForm").addEventListener(
-        "submit",
-        createPasskey
-    );
+        creating = true;
 
-    $("refreshPasskeys").addEventListener(
-        "click",
-        loadPasskeys
-    );
+        const button = $("createPasskeyButton");
+        button.disabled = true;
 
-    $("reauthButton").addEventListener(
-        "click",
-        reauthenticate
-    );
+        try {
+            checkSupport();
 
-    await loadPasskeys();
-});
+            const name = $("passkeyName").value.trim();
+
+            if (!name) {
+                throw new Error(
+                    "Bitte einen Namen eingeben."
+                );
+            }
+
+            showMessage("Passkey wird vorbereitet ...");
+
+            const challenge = await account.createPasskey({
+                name
+            });
+
+            const options =
+                PublicKeyCredential.parseCreationOptionsFromJSON(
+                    challenge.publicKey
+                );
+
+            showMessage(
+                "Bitte bestätige den Passkey auf deinem Gerät."
+            );
+
+            const credential =
+                await navigator.credentials.create({
+                    publicKey: options
+                });
+
+            if (!credential) {
+                throw new Error(
+                    "Keine Passkey-Bestätigung erhalten."
+                );
+            }
+
+            await account.updatePasskeyVerification({
+                passkeyId: challenge.passkeyId,
+                credential: credential.toJSON()
+            });
+
+            $("createPasskeyForm").reset();
+
+            showMessage(
+                `Passkey "${name}" erfolgreich erstellt.`
+            );
+
+            await loadPasskeys();
+
+        } catch (error) {
+            showError(error);
+        } finally {
+            creating = false;
+            button.disabled = false;
+        }
+    }
+
+    async function renamePasskey(passkey) {
+        const value = prompt(
+            "Neuer Passkey-Name:",
+            passkey.name || ""
+        );
+
+        if (value === null) return;
+
+        const name = value.trim();
+
+        if (!name) {
+            showMessage("Der Name darf nicht leer sein.");
+            return;
+        }
+
+        try {
+            await account.updatePasskey({
+                passkeyId: passkey.$id,
+                name
+            });
+
+            showMessage("Passkey umbenannt.");
+
+            await loadPasskeys();
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    async function deletePasskey(passkey) {
+        const confirmed = confirm(
+            `Passkey "${passkey.name || "Unbenannt"}" wirklich löschen?`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            showMessage("Passkey wird gelöscht ...");
+
+            await account.deletePasskey({
+                passkeyId: passkey.$id
+            });
+
+            showMessage("Passkey erfolgreich gelöscht.");
+
+            await loadPasskeys();
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    function createButton(text, callback, className = "") {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.textContent = text;
+
+        if (className) {
+            button.className = className;
+        }
+
+        button.addEventListener("click", callback);
+
+        return button;
+    }
+
+    function renderPasskey(passkey) {
+        const card = document.createElement("div");
+        card.className = "passkey-card";
+
+        const title = document.createElement("h3");
+        title.textContent =
+            passkey.name || "Unbenannter Passkey";
+
+        const created = document.createElement("p");
+        created.className = "passkey-info";
+        created.textContent =
+            "Erstellt: " +
+            formatDate(passkey.$createdAt);
+
+        const lastUsed = document.createElement("p");
+        lastUsed.className = "passkey-info";
+        lastUsed.textContent =
+            "Letzter Login: " +
+            formatDate(passkey.lastUsedAt);
+
+        const actions = document.createElement("div");
+        actions.className = "passkey-actions";
+
+        const renameButton = createButton(
+            "Umbenennen",
+            () => renamePasskey(passkey)
+        );
+
+        const deleteButton = createButton(
+            "Löschen",
+            () => deletePasskey(passkey),
+            "btn-danger"
+        );
+
+        actions.append(
+            renameButton,
+            deleteButton
+        );
+
+        card.append(
+            title,
+            created,
+            lastUsed,
+            actions
+        );
+
+        return card;
+    }
+
+    async function loadPasskeys() {
+        const container = $("passkeyList");
+
+        container.textContent = "Laden ...";
+
+        try {
+            const result = await account.listPasskeys();
+
+            container.replaceChildren();
+
+            const passkeys = result.passkeys || [];
+
+            if (passkeys.length === 0) {
+                container.textContent =
+                    "Du hast noch keine Passkeys eingerichtet.";
+
+                return;
+            }
+
+            for (const passkey of passkeys) {
+                container.appendChild(
+                    renderPasskey(passkey)
+                );
+            }
+
+        } catch (error) {
+            container.textContent =
+                "Passkeys konnten nicht geladen werden.";
+
+            showError(error);
+        }
+    }
+
+    async function reauthenticate() {
+        if (!confirm(
+            "Du wirst abgemeldet. Danach kannst du dich erneut anmelden."
+        )) {
+            return;
+        }
+
+        try {
+            await account.deleteSession({
+                sessionId: "current"
+            });
+
+            location.href = "login.html";
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        $("createPasskeyForm").addEventListener(
+            "submit",
+            createPasskey
+        );
+
+        $("refreshPasskeys").addEventListener(
+            "click",
+            loadPasskeys
+        );
+
+        $("reauthButton").addEventListener(
+            "click",
+            reauthenticate
+        );
+
+        try {
+            await loadAccount();
+            await loadPasskeys();
+
+        } catch (error) {
+            showError(error);
+        }
+    });
+})();
