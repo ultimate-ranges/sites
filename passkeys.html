@@ -10,47 +10,36 @@
     <script src="theme.js"></script>
 
     <style>
-        .passkey-item {
+        .passkey-card {
             padding: 18px;
             border: 1px solid #8884;
             border-radius: 12px;
             margin: 12px 0;
         }
 
-        .passkey-item h3 {
+        .passkey-card h3 {
             margin-top: 0;
-        }
-
-        .passkey-meta {
-            opacity: .75;
-            font-size: 14px;
         }
 
         .passkey-actions {
             display: flex;
-            flex-wrap: wrap;
             gap: 10px;
-            margin-top: 14px;
+            flex-wrap: wrap;
+            margin-top: 12px;
         }
 
         .passkey-actions button {
             width: auto;
         }
 
-        .security-notice {
-            padding: 14px;
-            border: 1px solid #8885;
-            border-radius: 10px;
-            margin: 16px 0;
+        .passkey-info {
+            font-size: 14px;
+            opacity: .75;
         }
 
-        .hidden {
-            display: none !important;
-        }
-
-        .danger-button {
-            background: #b42318;
-            color: white;
+        .passkey-error {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
     </style>
 </head>
@@ -63,34 +52,23 @@
     <div class="stack">
 
         <section class="card">
-            <h2>Sicherheitsstatus</h2>
+            <h2>Dein Konto</h2>
 
-            <p id="securityStatus">
-                Anmeldung wird überprüft ...
+            <p>
+                Angemeldet als:
+                <strong id="accountName">Laden ...</strong>
             </p>
 
-            <div class="security-notice">
-                Für das Erstellen und Löschen von Passkeys
-                verlangt Appwrite eine kürzlich bestätigte
-                Anmeldung.
-            </div>
-
-            <button id="reauthButton" type="button">
-                Erneut anmelden
-            </button>
+            <p id="accountEmail"></p>
         </section>
 
         <section class="card">
-            <h2>Neuen Passkey erstellen</h2>
-
-            <p>
-                Gib deinem Passkey einen Namen,
-                damit du ihn später wiedererkennst.
-            </p>
+            <h2>Passkey hinzufügen</h2>
 
             <form id="createPasskeyForm">
+
                 <label for="passkeyName">
-                    Passkey-Name
+                    Name des Passkeys
                 </label>
 
                 <input
@@ -101,16 +79,23 @@
                     required
                 >
 
-                <button type="submit">
+                <button
+                    id="createPasskeyButton"
+                    type="submit"
+                >
                     Passkey erstellen
                 </button>
+
             </form>
         </section>
 
         <section class="card">
-            <h2>Deine Passkeys</h2>
+            <h2>Gespeicherte Passkeys</h2>
 
-            <button id="refreshPasskeys" type="button">
+            <button
+                id="refreshPasskeys"
+                type="button"
+            >
                 Aktualisieren
             </button>
 
@@ -120,17 +105,19 @@
         </section>
 
         <section class="card">
-            <h2>10-Nutzungen-Regel</h2>
+            <h2>Sicherheitsbestätigung</h2>
 
             <p>
-                Die zusätzliche Nutzungsbegrenzung
-                wird erst aktiviert, wenn die
-                serverseitige Prüfung eingerichtet ist.
+                Falls Appwrite eine erneute Anmeldung verlangt,
+                kannst du dich hier neu anmelden.
             </p>
 
-            <p id="counterStatus">
-                Status: Noch nicht aktiviert
-            </p>
+            <button
+                id="reauthButton"
+                type="button"
+            >
+                Erneut anmelden
+            </button>
         </section>
 
         <a href="settings.html">
@@ -141,7 +128,7 @@
 
     <p
         id="message"
-        class="message"
+        class="message passkey-error"
         role="status"
         aria-live="polite"
     ></p>
