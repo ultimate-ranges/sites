@@ -17,11 +17,8 @@
             margin: 12px 0;
         }
 
-        .passkey-actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 12px;
+        .passkey-item h3 {
+            margin-top: 0;
         }
 
         .passkey-meta {
@@ -29,10 +26,31 @@
             font-size: 14px;
         }
 
-        progress {
-            width: 100%;
-            height: 18px;
-            margin: 12px 0;
+        .passkey-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .passkey-actions button {
+            width: auto;
+        }
+
+        .security-notice {
+            padding: 14px;
+            border: 1px solid #8885;
+            border-radius: 10px;
+            margin: 16px 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .danger-button {
+            background: #b42318;
+            color: white;
         }
     </style>
 </head>
@@ -40,30 +58,35 @@
 <body data-page="passkeys">
 
 <main>
-    <h1>Passkeys</h1>
+    <h1>Passkey-Verwaltung</h1>
 
     <div class="stack">
 
         <section class="card">
-            <h2>Nutzungsstatus</h2>
+            <h2>Sicherheitsstatus</h2>
 
-            <p id="counterStatus">
-                Laden ...
+            <p id="securityStatus">
+                Anmeldung wird überprüft ...
             </p>
 
-            <progress
-                id="counterProgress"
-                value="0"
-                max="10"
-            ></progress>
+            <div class="security-notice">
+                Für das Erstellen und Löschen von Passkeys
+                verlangt Appwrite eine kürzlich bestätigte
+                Anmeldung.
+            </div>
 
-            <button id="resetCounter" type="button">
-                Erneut verifizieren
+            <button id="reauthButton" type="button">
+                Erneut anmelden
             </button>
         </section>
 
         <section class="card">
             <h2>Neuen Passkey erstellen</h2>
+
+            <p>
+                Gib deinem Passkey einen Namen,
+                damit du ihn später wiedererkennst.
+            </p>
 
             <form id="createPasskeyForm">
                 <label for="passkeyName">
@@ -72,6 +95,7 @@
 
                 <input
                     id="passkeyName"
+                    type="text"
                     placeholder="Mein Windows-PC"
                     maxlength="128"
                     required
@@ -90,7 +114,23 @@
                 Aktualisieren
             </button>
 
-            <div id="passkeyList"></div>
+            <div id="passkeyList">
+                Passkeys werden geladen ...
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>10-Nutzungen-Regel</h2>
+
+            <p>
+                Die zusätzliche Nutzungsbegrenzung
+                wird erst aktiviert, wenn die
+                serverseitige Prüfung eingerichtet ist.
+            </p>
+
+            <p id="counterStatus">
+                Status: Noch nicht aktiviert
+            </p>
         </section>
 
         <a href="settings.html">
@@ -99,48 +139,18 @@
 
     </div>
 
-    <p id="message" class="message" role="status"></p>
+    <p
+        id="message"
+        class="message"
+        role="status"
+        aria-live="polite"
+    ></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
-<script src="passkey-counter.js"></script>
 <script src="passkeys.js"></script>
-
-<script>
-let currentPasskeyUser = null;
-
-async function updateCounterDisplay() {
-    const user = await account.get();
-
-    currentPasskeyUser = user;
-
-    const data = getPasskeyCounter(user.$id);
-
-    document.getElementById("counterStatus").textContent =
-        `Verwendet: ${data.used} / 10 | ` +
-        `Verbleibend: ${10 - data.used}`;
-
-    document.getElementById("counterProgress").value =
-        data.used;
-}
-
-document.getElementById("resetCounter")
-    .addEventListener("click", async () => {
-        if (!currentPasskeyUser) return;
-
-        document.getElementById("message").textContent =
-            "Eine sichere erneute Verifizierung muss noch eingerichtet werden.";
-
-        // Absichtlich kein Reset ohne echte Identitätsprüfung.
-    });
-
-document.addEventListener(
-    "DOMContentLoaded",
-    updateCounterDisplay
-);
-</script>
 
 </body>
 </html>
