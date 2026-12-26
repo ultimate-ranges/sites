@@ -7,8 +7,10 @@ let recoveryCodes = [];
 let authenticatorVerified = false;
 
 function message(text) {
-    if ($("message")) {
-        $("message").textContent = text;
+    const element = $("message");
+
+    if (element) {
+        element.textContent = text;
     }
 }
 
@@ -24,6 +26,7 @@ function bindForm(id, callback) {
         event.preventDefault();
 
         const button = form.querySelector('[type="submit"]');
+
         if (button) button.disabled = true;
 
         try {
@@ -53,7 +56,7 @@ async function requireLogin() {
             return null;
         }
 
-        message(error.message);
+        message("Fehler: " + error.message);
         return null;
     }
 }
@@ -278,9 +281,8 @@ async function enableMfa() {
         mfa: true
     });
 
-    recoveryCodes = [];
+    clearRecoveryCodes();
 
-    $("recoveryCodes").textContent = "";
     $("recoveryArea").hidden = true;
     $("mfaActive").hidden = false;
     $("mfaStatus").textContent = "Aktiv";
@@ -302,11 +304,32 @@ async function disableMfa() {
     message("2FA deaktiviert.");
 }
 
-function downloadRecoveryCodes() {
-    if (!recoveryCodes.length) return;
+// Wiederherstellungscodes
 
+function clearRecoveryCodes() {
+    recoveryCodes = [];
+
+    if ($("recoveryCodes")) {
+        $("recoveryCodes").textContent = "";
+    }
+}
+
+function getRecoveryText() {
+    if (!recoveryCodes.length) {
+        throw new Error("Keine Wiederherstellungscodes vorhanden.");
+    }
+
+    return recoveryCodes.join("\n");
+}
+
+async function copyRecoveryCodes() {
+    await navigator.clipboard.writeText(getRecoveryText());
+    message("Codes kopiert.");
+}
+
+function downloadRecoveryCodes() {
     const blob = new Blob(
-        [recoveryCodes.join("\n")],
+        [getRecoveryText()],
         { type: "text/plain" }
     );
 
@@ -323,12 +346,33 @@ function downloadRecoveryCodes() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function printRecoveryCodes() {
+    const text = getRecoveryText();
+
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+        throw new Error("Bitte Pop-ups für den Druck erlauben.");
+    }
+
+    const title = printWindow.document.createElement("h1");
+    title.textContent = "Ultimate-Range Wiederherstellungscodes";
+
+    const codes = printWindow.document.createElement("pre");
+    codes.textContent = text;
+
+    printWindow.document.body.append(title, codes);
+
+    printWindow.focus();
+    printWindow.print();
+}
+
 // Seiten
 
 document.addEventListener("DOMContentLoaded", () => {
     const page = document.body.dataset.page;
 
-    // Unabhängige UI-Buttons sofort aktivieren
+    // Weitere Optionen
 
     const moreButton = $("moreOptionsButton");
 
@@ -354,11 +398,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    // Startseite
+
     if (page === "index") {
         currentUser()
             .then(() => go("home"))
             .catch(() => {});
     }
+
+    // Registrierung
 
     if (page === "register") {
         bindForm("registerForm", async () => {
@@ -380,6 +428,8 @@ document.addEventListener("DOMContentLoaded", () => {
             await checkLogin();
         });
     }
+
+    // Login
 
     if (page === "login") {
         bindForm("loginForm", async () => {
@@ -422,6 +472,8 @@ document.addEventListener("DOMContentLoaded", () => {
             });
     }
 
+    // Passwort vergessen
+
     if (page === "forgot") {
         const params = new URLSearchParams(location.search);
 
@@ -433,6 +485,8 @@ document.addEventListener("DOMContentLoaded", () => {
         bindForm("recoveryForm", requestRecovery);
         bindForm("resetForm", resetPassword);
     }
+
+    // Geschützte Seiten
 
     if (["home", "settings", "sicherheit"].includes(page)) {
         requireLogin().then(user => {
@@ -473,6 +527,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Einstellungen
+
     if (page === "settings") {
         bindForm("profileForm", async () => {
             await account.updateName({
@@ -482,6 +538,8 @@ document.addEventListener("DOMContentLoaded", () => {
             message("Profil gespeichert.");
         });
     }
+
+    // Sicherheit
 
     if (page === "sicherheit") {
         bindForm("passwordForm", async () => {
@@ -508,10 +566,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
         bindForm("verifyMfaForm", verifyAuthenticator);
 
-        $("downloadCodes").addEventListener(
-            "click",
-            downloadRecoveryCodes
-        );
+        $("downloadCodes").addEventListener("click", () => {
+            try {
+                downloadRecoveryCodes();
+            } catch (error) {
+                message(error.message);
+            }
+        });
+
+        $("copyCodes").addEventListener("click", async () => {
+            try {
+                await copyRecoveryCodes();
+            } catch (error) {
+                message(error.message);
+            }
+        });
+
+        $("printCodes").addEventListener("click", () => {
+            try {
+                printRecoveryCodes();
+            } catch (error) {
+                message(error.message);
+            }
+        });
 
         $("codesSaved").addEventListener("change", () => {
             $("enableMfa").disabled = !$("codesSaved").checked;
@@ -533,6 +610,8 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+
+    // E-Mail bestätigen
 
     if (page === "verify") {
         const params = new URLSearchParams(location.search);
