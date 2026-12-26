@@ -1,45 +1,43 @@
 (() => {
-    const KEY = "website-theme";
-    const allowed = ["light", "dark", "system"];
+    const KEY = "account-theme";
+    const media = matchMedia("(prefers-color-scheme: dark)");
 
     function getMode() {
         const saved = localStorage.getItem(KEY);
-        return allowed.includes(saved) ? saved : "system";
+
+        return ["light", "dark", "system"].includes(saved)
+            ? saved
+            : "system";
     }
 
     function applyTheme() {
         const mode = getMode();
 
-        const dark = mode === "dark" ||
-            (mode === "system" &&
-             window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.dataset.theme =
+            mode === "system"
+                ? (media.matches ? "dark" : "light")
+                : mode;
     }
 
     applyTheme();
 
-    window.matchMedia("(prefers-color-scheme: dark)")
-        .addEventListener("change", applyTheme);
+    media.addEventListener("change", applyTheme);
 
     document.addEventListener("DOMContentLoaded", () => {
         const header = document.createElement("header");
         header.className = "topbar";
 
         header.innerHTML = `
-            <a class="brand" href="index.html">
-                Account<span>Hub</span>
-            </a>
+            <a class="brand" href="index.html">AccountHub</a>
 
             <div class="top-actions">
-                <div class="theme-control">
-                    <label for="themeMode">Design</label>
-                    <select id="themeMode" aria-label="Farbschema">
-                        <option value="system">💻 System</option>
-                        <option value="light">☀️ Hell</option>
-                        <option value="dark">🌙 Dunkel</option>
-                    </select>
-                </div>
+                <nav class="top-links" id="topLinks"></nav>
+
+                <select id="themeMode" aria-label="Design">
+                    <option value="system">System</option>
+                    <option value="light">Hell</option>
+                    <option value="dark">Dunkel</option>
+                </select>
             </div>
         `;
 
@@ -52,5 +50,16 @@
             localStorage.setItem(KEY, selector.value);
             applyTheme();
         });
+
+        const page = document.body.dataset.page;
+        const nav = document.getElementById("topLinks");
+
+        if (["home", "settings", "sicherheit"].includes(page)) {
+            nav.innerHTML = `
+                <a href="home.html">Home</a>
+                <a href="settings.html">Einstellungen</a>
+                <a href="sicherheit.html">Sicherheit</a>
+            `;
+        }
     });
 })();
