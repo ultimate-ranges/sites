@@ -1,128 +1,240 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anmelden | Ultimate-Range</title>
-<link rel="stylesheet" href="style.css">
-<script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Anmelden | Ultimate-Range</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+
+    <style>
+        .login-container {
+            max-width: 460px;
+            margin: 40px auto;
+        }
+
+        .login-divider {
+            text-align: center;
+            margin: 24px 0;
+            opacity: .65;
+        }
+
+        .login-buttons {
+            display: grid;
+            gap: 12px;
+        }
+
+        .login-buttons button {
+            width: 100%;
+        }
+
+        .login-links {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .login-error {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        #mfaLogin[hidden],
+        #normalLogin[hidden],
+        #moreProviders[hidden] {
+            display: none;
+        }
+    </style>
 </head>
 
 <body data-page="login">
 
-<main class="center">
-<div class="card">
+<main class="login-container">
 
-    <section id="normalLogin">
+    <section class="card">
+
         <h1>Anmelden</h1>
 
-        <form id="loginForm">
-            <label for="email">E-Mail</label>
-            <input
-                id="email"
-                type="email"
-                autocomplete="email"
-                required
-            >
+        <div id="normalLogin">
 
-            <label for="password">Passwort</label>
-            <input
-                id="password"
-                type="password"
-                autocomplete="current-password"
-                required
-            >
+            <form id="loginForm">
 
-            <button type="submit" class="full">
-                Anmelden
-            </button>
-        </form>
+                <label for="email">
+                    E-Mail-Adresse
+                </label>
 
-        <div class="oauth-divider">
-            <span>oder</span>
+                <input
+                    id="email"
+                    type="email"
+                    autocomplete="email"
+                    required
+                >
+
+                <label for="password">
+                    Passwort
+                </label>
+
+                <input
+                    id="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button type="submit" class="full">
+                    Anmelden
+                </button>
+
+            </form>
+
+            <div class="login-divider">
+                Oder anmelden mit
+            </div>
+
+            <div class="login-buttons">
+
+                <button
+                    type="button"
+                    id="passkeyLoginButton"
+                    class="btn-outline"
+                >
+                    Mit Passkey anmelden
+                </button>
+
+                <button
+                    type="button"
+                    data-oauth="google"
+                    class="btn-outline"
+                >
+                    Mit Google anmelden
+                </button>
+
+                <button
+                    type="button"
+                    data-oauth="discord"
+                    class="btn-outline"
+                >
+                    Mit Discord anmelden
+                </button>
+
+                <button
+                    type="button"
+                    id="moreOptionsButton"
+                    class="btn-outline"
+                    aria-expanded="false"
+                >
+                    Weitere Optionen
+                    <span id="moreArrow">+</span>
+                </button>
+
+                <div
+                    id="moreProviders"
+                    class="login-buttons"
+                    hidden
+                >
+                    <button
+                        type="button"
+                        data-oauth="github"
+                    >
+                        GitHub
+                    </button>
+
+                    <button
+                        type="button"
+                        data-oauth="spotify"
+                    >
+                        Spotify
+                    </button>
+
+                    <button
+                        type="button"
+                        data-oauth="dropbox"
+                    >
+                        Dropbox
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="login-links">
+                <a href="forgot.html">
+                    Passwort vergessen?
+                </a>
+
+                <a href="register.html">
+                    Registrieren
+                </a>
+            </div>
+
         </div>
 
-        <div class="oauth-buttons">
-            <button type="button" class="oauth-btn" data-oauth="google">
-                Google
-            </button>
+        <div id="mfaLogin" hidden>
 
-            <button type="button" class="oauth-btn" data-oauth="discord">
-                Discord
-            </button>
+            <h2>Zwei-Faktor-Authentifizierung</h2>
+
+            <form id="mfaLoginForm">
+
+                <label
+                    for="loginMfaCode"
+                    id="mfaCodeLabel"
+                >
+                    Authenticator-Code
+                </label>
+
+                <input
+                    id="loginMfaCode"
+                    type="text"
+                    autocomplete="one-time-code"
+                    required
+                >
+
+                <button type="submit" class="full">
+                    Bestätigen
+                </button>
+
+            </form>
+
+            <div class="login-links">
+
+                <button
+                    id="useAuthenticator"
+                    type="button"
+                    class="btn-outline"
+                >
+                    Authenticator
+                </button>
+
+                <button
+                    id="useRecovery"
+                    type="button"
+                    class="btn-outline"
+                >
+                    Backupcode
+                </button>
+
+            </div>
+
         </div>
 
-        <button
-            type="button"
-            class="more-options"
-            id="moreOptionsButton"
-            aria-expanded="false"
-            aria-controls="moreProviders"
-        >
-            Weitere Optionen
-            <span id="moreArrow">+</span>
-        </button>
+        <p
+            id="message"
+            class="message login-error"
+            role="status"
+            aria-live="polite"
+        ></p>
 
-        <div id="moreProviders" class="more-providers" hidden>
-            <button type="button" class="oauth-btn" data-oauth="github">
-                GitHub
-            </button>
-
-            <button type="button" class="oauth-btn" data-oauth="spotify">
-                Spotify
-            </button>
-
-            <button type="button" class="oauth-btn" data-oauth="dropbox">
-                Dropbox
-            </button>
-        </div>
-
-        <div class="links">
-            <a href="forgot.html">Passwort vergessen?</a>
-            <a href="register.html">Registrieren</a>
-        </div>
     </section>
 
-    <section id="mfaLogin" hidden>
-        <h1>Zwei-Faktor-Authentifizierung</h1>
-
-        <form id="mfaLoginForm">
-            <label for="loginMfaCode" id="mfaCodeLabel">
-                Authenticator-Code
-            </label>
-
-            <input
-                id="loginMfaCode"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                required
-            >
-
-            <button type="submit" class="full">
-                Bestätigen
-            </button>
-        </form>
-
-        <div class="links">
-            <button type="button" class="btn-outline" id="useRecovery">
-                Wiederherstellungscode
-            </button>
-
-            <button type="button" class="btn-outline" id="useAuthenticator">
-                Authenticator
-            </button>
-        </div>
-    </section>
-
-    <p id="message" class="message" role="status"></p>
-
-</div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
