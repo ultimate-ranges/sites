@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Einstellungen | AccountHub</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+</head>
+
+<body data-page="settings">
+
+<main>
+    <h1>Einstellungen</h1>
+
+    <div class="stack">
+        <section class="card">
+            <h2>Profil</h2>
+
+            <form id="profileForm">
+                <label for="profileName">Benutzername</label>
+
+                <input
+                    id="profileName"
+                    maxlength="128"
+                    required
+                >
+
+                <label for="profileEmail">E-Mail</label>
+
+                <input
+                    id="profileEmail"
+                    type="email"
+                    readonly
+                >
+
+                <button type="submit" class="full">
+                    Speichern
+                </button>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="row">
+                <h2>E-Mail-Verifizierung</h2>
+                <span class="status" id="emailStatus">...</span>
+            </div>
+
+            <button
+                type="button"
+                onclick="sendVerification()"
+            >
+                Bestätigungslink senden
+            </button>
+        </section>
+
+        <section class="card">
+            <h2>Konto</h2>
+
+            <p>
+                Benutzer-ID:
+                <span id="userId"></span>
+            </p>
+
+            <a href="sicherheit.html" class="btn btn-outline">
+                Sicherheit
+            </a>
+        </section>
+    </div>
+
+    <p id="message" class="message" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
