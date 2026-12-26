@@ -1,24 +1,23 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <title>Anmelden | AccountHub</title>
-
-    <link rel="stylesheet" href="style.css">
-    <script src="theme.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden | Ultimate-Range</title>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 
 <body data-page="login">
 
 <main class="center">
-    <div class="card">
+<div class="card">
+
+    <section id="normalLogin">
         <h1>Anmelden</h1>
 
         <form id="loginForm">
             <label for="email">E-Mail</label>
-
             <input
                 id="email"
                 type="email"
@@ -27,7 +26,6 @@
             >
 
             <label for="password">Passwort</label>
-
             <input
                 id="password"
                 type="password"
@@ -35,7 +33,7 @@
                 required
             >
 
-            <button class="full" type="submit">
+            <button type="submit" class="full">
                 Anmelden
             </button>
         </form>
@@ -45,19 +43,11 @@
         </div>
 
         <div class="oauth-buttons">
-            <button
-                type="button"
-                class="oauth-btn"
-                onclick="oauthLogin('google')"
-            >
+            <button type="button" class="oauth-btn" data-oauth="google">
                 Google
             </button>
 
-            <button
-                type="button"
-                class="oauth-btn"
-                onclick="oauthLogin('discord')"
-            >
+            <button type="button" class="oauth-btn" data-oauth="discord">
                 Discord
             </button>
         </div>
@@ -74,93 +64,65 @@
         </button>
 
         <div id="moreProviders" class="more-providers" hidden>
-            <button
-                type="button"
-                class="oauth-btn"
-                onclick="oauthLogin('github')"
-            >
+            <button type="button" class="oauth-btn" data-oauth="github">
                 GitHub
             </button>
 
-            <button
-                type="button"
-                class="oauth-btn"
-                onclick="oauthLogin('spotify')"
-            >
+            <button type="button" class="oauth-btn" data-oauth="spotify">
                 Spotify
             </button>
 
-            <button
-                type="button"
-                class="oauth-btn"
-                onclick="oauthLogin('dropbox')"
-            >
+            <button type="button" class="oauth-btn" data-oauth="dropbox">
                 Dropbox
             </button>
         </div>
 
         <div class="links">
-            <button
-                type="button"
-                class="btn-outline"
-                id="recoveryButton"
-            >
-                Passwort vergessen?
-            </button>
-
+            <a href="forgot.html">Passwort vergessen?</a>
             <a href="register.html">Registrieren</a>
         </div>
+    </section>
 
-        <section id="recoveryArea" hidden>
-            <div class="oauth-divider">
-                <span>Passwort zurücksetzen</span>
-            </div>
+    <section id="mfaLogin" hidden>
+        <h1>Zwei-Faktor-Authentifizierung</h1>
 
-            <form id="recoveryForm">
-                <label for="recoveryEmail">E-Mail</label>
+        <form id="mfaLoginForm">
+            <label for="loginMfaCode" id="mfaCodeLabel">
+                Authenticator-Code
+            </label>
 
-                <input
-                    id="recoveryEmail"
-                    type="email"
-                    required
-                >
+            <input
+                id="loginMfaCode"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                required
+            >
 
-                <button type="submit" class="full">
-                    Link senden
-                </button>
-            </form>
-        </section>
+            <button type="submit" class="full">
+                Bestätigen
+            </button>
+        </form>
 
-        <section id="resetArea" hidden>
-            <div class="oauth-divider">
-                <span>Neues Passwort</span>
-            </div>
+        <div class="links">
+            <button type="button" class="btn-outline" id="useRecovery">
+                Wiederherstellungscode
+            </button>
 
-            <form id="resetForm">
-                <label for="resetPassword">Neues Passwort</label>
+            <button type="button" class="btn-outline" id="useAuthenticator">
+                Authenticator
+            </button>
+        </div>
+    </section>
 
-                <input
-                    id="resetPassword"
-                    type="password"
-                    minlength="8"
-                    autocomplete="new-password"
-                    required
-                >
+    <p id="message" class="message" role="status"></p>
 
-                <button type="submit" class="full">
-                    Passwort speichern
-                </button>
-            </form>
-        </section>
-
-        <p id="message" class="message" role="status"></p>
-    </div>
+</div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
 <script src="app.js"></script>
-
 </body>
 </html>
