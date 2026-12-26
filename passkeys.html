@@ -10,21 +10,17 @@
     <script src="theme.js"></script>
 
     <style>
-        .passkey-card {
+        .passkey-item {
             padding: 18px;
-            border: 1px solid #8884;
-            border-radius: 12px;
             margin: 12px 0;
-        }
-
-        .passkey-card h3 {
-            margin-top: 0;
+            border: 1px solid #8885;
+            border-radius: 12px;
         }
 
         .passkey-actions {
             display: flex;
-            gap: 10px;
             flex-wrap: wrap;
+            gap: 10px;
             margin-top: 12px;
         }
 
@@ -32,12 +28,12 @@
             width: auto;
         }
 
-        .passkey-info {
-            font-size: 14px;
+        .passkey-meta {
             opacity: .75;
+            font-size: 14px;
         }
 
-        .passkey-error {
+        #message {
             white-space: pre-wrap;
             overflow-wrap: anywhere;
         }
@@ -47,28 +43,23 @@
 <body data-page="passkeys">
 
 <main>
-    <h1>Passkey-Verwaltung</h1>
+    <h1>Passkeys</h1>
 
     <div class="stack">
 
         <section class="card">
             <h2>Dein Konto</h2>
 
-            <p>
-                Angemeldet als:
-                <strong id="accountName">Laden ...</strong>
-            </p>
-
-            <p id="accountEmail"></p>
+            <p id="accountInfo">Laden ...</p>
         </section>
 
         <section class="card">
-            <h2>Passkey hinzufügen</h2>
+            <h2>Passkey erstellen</h2>
 
             <form id="createPasskeyForm">
 
                 <label for="passkeyName">
-                    Name des Passkeys
+                    Passkey-Name
                 </label>
 
                 <input
@@ -79,10 +70,7 @@
                     required
                 >
 
-                <button
-                    id="createPasskeyButton"
-                    type="submit"
-                >
+                <button id="createButton" type="submit">
                     Passkey erstellen
                 </button>
 
@@ -90,17 +78,14 @@
         </section>
 
         <section class="card">
-            <h2>Gespeicherte Passkeys</h2>
+            <h2>Deine Passkeys</h2>
 
-            <button
-                id="refreshPasskeys"
-                type="button"
-            >
+            <button id="refreshButton" type="button">
                 Aktualisieren
             </button>
 
             <div id="passkeyList">
-                Passkeys werden geladen ...
+                Laden ...
             </div>
         </section>
 
@@ -108,14 +93,11 @@
             <h2>Sicherheitsbestätigung</h2>
 
             <p>
-                Falls Appwrite eine erneute Anmeldung verlangt,
-                kannst du dich hier neu anmelden.
+                Für sicherheitskritische Änderungen
+                kann Appwrite eine erneute Anmeldung verlangen.
             </p>
 
-            <button
-                id="reauthButton"
-                type="button"
-            >
+            <button id="reauthButton" type="button">
                 Erneut anmelden
             </button>
         </section>
@@ -126,18 +108,246 @@
 
     </div>
 
-    <p
-        id="message"
-        class="message passkey-error"
-        role="status"
-        aria-live="polite"
-    ></p>
+    <p id="message" class="message" role="status"></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
 <script src="config.js"></script>
 <script src="appwrite.js"></script>
-<script src="passkeys.js"></script>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+function showMessage(text) {
+    $("message").textContent = text;
+}
+
+function showError(error) {
+    console.error(error);
+
+    if (error.type === "user_reauthentication_required") {
+        showMessage(
+            "Bitte melde dich erneut an und versuche es danach noch einmal."
+        );
+        return;
+    }
+
+    showMessage(
+        "Fehler: " +
+        (error.message || "Unbekannter Fehler")
+    );
+}
+
+function formatDate(value) {
+    if (!value) return "Noch nie verwendet";
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+        ? "Unbekannt"
+        : date.toLocaleString("de-DE");
+}
+
+async function loadPasskeys() {
+    const list = $("passkeyList");
+
+    list.textContent = "Laden ...";
+
+    try {
+        const result = await account.listPasskeys();
+
+        list.replaceChildren();
+
+        if (!result.passkeys.length) {
+            list.textContent =
+                "Noch keine Passkeys vorhanden.";
+            return;
+        }
+
+        for (const passkey of result.passkeys) {
+            const item = document.createElement("div");
+            item.className = "passkey-item";
+
+            const title = document.createElement("h3");
+            title.textContent = passkey.name || "Passkey";
+
+            const created = document.createElement("p");
+            created.className = "passkey-meta";
+            created.textContent =
+                "Erstellt: " + formatDate(passkey.$createdAt);
+
+            const used = document.createElement("p");
+            used.className = "passkey-meta";
+            used.textContent =
+                "Letzter Login: " +
+                formatDate(passkey.lastUsedAt);
+
+            const actions = document.createElement("div");
+            actions.className = "passkey-actions";
+
+            const rename = document.createElement("button");
+            rename.type = "button";
+            rename.textContent = "Umbenennen";
+
+            rename.addEventListener("click", async () => {
+                const name = prompt(
+                    "Neuer Passkey-Name:",
+                    passkey.name || ""
+                );
+
+                if (!name || !name.trim()) return;
+
+                try {
+                    await account.updatePasskey({
+                        passkeyId: passkey.$id,
+                        name: name.trim()
+                    });
+
+                    showMessage("Passkey umbenannt.");
+                    await loadPasskeys();
+                } catch (error) {
+                    showError(error);
+                }
+            });
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.textContent = "Löschen";
+            remove.className = "btn-danger";
+
+            remove.addEventListener("click", async () => {
+                if (!confirm("Passkey wirklich löschen?")) {
+                    return;
+                }
+
+                try {
+                    await account.deletePasskey({
+                        passkeyId: passkey.$id
+                    });
+
+                    showMessage("Passkey gelöscht.");
+                    await loadPasskeys();
+                } catch (error) {
+                    showError(error);
+                }
+            });
+
+            actions.append(rename, remove);
+            item.append(title, created, used, actions);
+
+            list.appendChild(item);
+        }
+
+    } catch (error) {
+        showError(error);
+        list.textContent =
+            "Passkeys konnten nicht geladen werden.";
+    }
+}
+
+async function createPasskey(event) {
+    event.preventDefault();
+
+    const button = $("createButton");
+    button.disabled = true;
+
+    try {
+        if (
+            !window.PublicKeyCredential ||
+            !PublicKeyCredential.parseCreationOptionsFromJSON
+        ) {
+            throw new Error(
+                "Passkeys werden von diesem Browser nicht unterstützt."
+            );
+        }
+
+        const name = $("passkeyName").value.trim();
+
+        if (!name) {
+            throw new Error("Bitte einen Namen eingeben.");
+        }
+
+        showMessage("Passkey wird erstellt ...");
+
+        const challenge = await account.createPasskey({
+            name
+        });
+
+        const credential = await navigator.credentials.create({
+            publicKey:
+                PublicKeyCredential.parseCreationOptionsFromJSON(
+                    challenge.publicKey
+                )
+        });
+
+        if (!credential) {
+            throw new Error("Erstellung abgebrochen.");
+        }
+
+        await account.updatePasskeyVerification({
+            passkeyId: challenge.passkeyId,
+            credential: credential.toJSON()
+        });
+
+        $("createPasskeyForm").reset();
+
+        showMessage("Passkey erfolgreich erstellt.");
+
+        await loadPasskeys();
+
+    } catch (error) {
+        showError(error);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function reauthenticate() {
+    if (!confirm(
+        "Du wirst abgemeldet. Danach kannst du dich erneut anmelden."
+    )) {
+        return;
+    }
+
+    try {
+        await account.deleteSession({
+            sessionId: "current"
+        });
+
+        location.href = "login.html";
+    } catch (error) {
+        showError(error);
+    }
+}
+
+$("createPasskeyForm").addEventListener(
+    "submit",
+    createPasskey
+);
+
+$("refreshButton").addEventListener(
+    "click",
+    loadPasskeys
+);
+
+$("reauthButton").addEventListener(
+    "click",
+    reauthenticate
+);
+
+account.get()
+    .then(user => {
+        $("accountInfo").textContent =
+            `${user.name || "Benutzer"} (${user.email})`;
+
+        return loadPasskeys();
+    })
+    .catch(error => {
+        showError(error);
+    });
+</script>
 
 </body>
 </html>
