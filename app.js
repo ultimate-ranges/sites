@@ -18,6 +18,19 @@ function go(page) {
     location.href = page + ".html";
 }
 
+function errorText(error) {
+    return [
+        error.message || "Unbekannter Fehler",
+        error.type ? "Typ: " + error.type : "",
+        error.code ? "Code: " + error.code : ""
+    ].filter(Boolean).join("\n");
+}
+
+function showError(error) {
+    console.error("Ultimate-Range:", error);
+    message(errorText(error));
+}
+
 function bindForm(id, callback) {
     const form = $(id);
 
@@ -35,7 +48,7 @@ function bindForm(id, callback) {
         try {
             await callback();
         } catch (error) {
-            message("Fehler: " + error.message);
+            showError(error);
         } finally {
             if (button) button.disabled = false;
         }
@@ -43,22 +56,34 @@ function bindForm(id, callback) {
 }
 
 async function currentUser() {
-    return await account.get();
+    return account.get();
 }
 
 async function requireLogin() {
     try {
-        return await currentUser();
+        return await account.get();
     } catch (error) {
         if (
-            error.code === 401 ||
             error.type === "user_more_factors_required"
         ) {
+            sessionStorage.setItem(
+                "ultimate-range-mfa-pending",
+                "1"
+            );
+
             go("login");
             return null;
         }
 
-        message("Fehler: " + error.message);
+        if (error.code === 401) {
+            message(
+                "Keine gültige Appwrite-Sitzung gefunden."
+            );
+
+            return null;
+        }
+
+        showError(error);
         return null;
     }
 }
@@ -71,65 +96,13 @@ async function logout() {
 
         go("index");
     } catch (error) {
-        message(error.message);
-    }
-}
-
-// PROFILBILDER
-
-function showProfilePhoto(user) {
-    const image = $("profilePhoto");
-
-    if (!image) return;
-
-    image.src = avatars.getPhoto({
-        userId: user.$id,
-        width: 256,
-        height: 256
-    });
-
-    image.onerror = () => {
-        image.onerror = null;
-
-        image.src = avatars.getInitials({
-            name: user.name || "User",
-            width: 256,
-            height: 256
-        });
-    };
-}
-
-function showDefaultPhoto(user) {
-    const image = $("profilePhoto");
-
-    if (!image) return;
-
-    image.onerror = null;
-
-    image.src = avatars.getInitials({
-        name: user.name || "User",
-        width: 256,
-        height: 256
-    });
-
-    message("Standardavatar wird angezeigt.");
-}
-
-async function refreshProfilePhoto() {
-    try {
-        const user = await currentUser();
-
-        showProfilePhoto(user);
-
-        message("Profilbild aktualisiert.");
-    } catch (error) {
-        message(error.message);
+        showError(error);
     }
 }
 
 // OAUTH
 
-function oauthLogin(provider) {
+async function oauthLogin(provider) {
     const providers = {
         google: Appwrite.OAuthProvider.Google,
         discord: Appwrite.OAuthProvider.Discord,
@@ -138,30 +111,104 @@ function oauthLogin(provider) {
         dropbox: Appwrite.OAuthProvider.Dropbox
     };
 
-    if (!providers[provider]) {
-        message("Unbekannter Anbieter.");
+    const selected = providers[provider];
+
+    if (!selected) {
+        message("Unbekannter OAuth-Anbieter.");
         return;
     }
 
-    account.createOAuth2Session({
-        provider: providers[provider],
-        success: new URL(
-            "home.html",
-            location.href
-        ).href,
-        failure: new URL(
-            "login.html",
-            location.href
-        ).href
-    });
+    message(
+        "Weiterleitung zu " + provider + " ..."
+    );
+
+    try {
+        await account.createOAuth2Session({
+            provider: selected,
+            success: new URL(
+                "home.html",
+                location.href
+            ).href,
+            failure: new URL(
+                "login.html?oauth_error=1",
+                location.href
+            ).href
+        });
+    } catch (error) {
+        showError(error);
+    }
 }
 
-// MFA LOGIN
+// PASSKEY LOGIN
+
+async function passkeyLogin() {
+    const button = $("passkeyLoginButton");
+
+    if (button) button.disabled = true;
+
+    try {
+        if (
+            !window.PublicKeyCredential ||
+            !PublicKeyCredential.parseRequestOptionsFromJSON
+        ) {
+            throw new Error(
+                "Dein Browser unterstützt die benötigte Passkey-Funktion nicht."
+            );
+        }
+
+        message("Passkey wird angefordert ...");
+
+        const challenge =
+            await account.createPasskeyToken();
+
+        const credential =
+            await navigator.credentials.get({
+                publicKey:
+                    PublicKeyCredential.parseRequestOptionsFromJSON(
+                        challenge.publicKey
+                    )
+            });
+
+        if (!credential) {
+            throw new Error(
+                "Passkey-Anmeldung abgebrochen."
+            );
+        }
+
+        const token =
+            await account.updatePasskeyToken({
+                challengeId: challenge.$id,
+                credential: credential.toJSON()
+            });
+
+        await account.createSession({
+            userId: token.userId,
+            secret: token.secret
+        });
+
+        await account.get();
+
+        go("home");
+
+    } catch (error) {
+        showError(error);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+// MFA
 
 async function checkLogin() {
     try {
         await account.get();
+
+        sessionStorage.removeItem(
+            "ultimate-range-mfa-pending"
+        );
+
         go("home");
+
     } catch (error) {
         if (
             error.type === "user_more_factors_required"
@@ -175,7 +222,8 @@ async function checkLogin() {
 }
 
 async function startMfaLogin(factor = "totp") {
-    const factors = await account.listMfaFactors();
+    const factors =
+        await account.listMfaFactors();
 
     if (factor === "totp" && !factors.totp) {
         throw new Error(
@@ -188,13 +236,14 @@ async function startMfaLogin(factor = "totp") {
         !factors.recoveryCode
     ) {
         throw new Error(
-            "Keine Wiederherstellungscodes verfügbar."
+            "Keine Backupcodes verfügbar."
         );
     }
 
-    const challenge = await account.createMfaChallenge({
-        factor
-    });
+    const challenge =
+        await account.createMfaChallenge({
+            factor
+        });
 
     mfaChallengeId = challenge.$id;
 
@@ -214,8 +263,10 @@ async function startMfaLogin(factor = "totp") {
         $("mfaCodeLabel").textContent =
             factor === "totp"
                 ? "Authenticator-Code"
-                : "Wiederherstellungscode";
+                : "Backupcode";
     }
+
+    message("");
 }
 
 async function completeMfaLogin() {
@@ -232,7 +283,57 @@ async function completeMfaLogin() {
 
     await account.get();
 
+    sessionStorage.removeItem(
+        "ultimate-range-mfa-pending"
+    );
+
     go("home");
+}
+
+// PROFIL
+
+function showProfilePhoto(user) {
+    const image = $("profilePhoto");
+
+    if (!image) return;
+
+    image.onerror = () => {
+        image.onerror = null;
+
+        image.src = avatars.getInitials({
+            name: user.name || "User",
+            width: 256,
+            height: 256
+        });
+    };
+
+    image.src = avatars.getPhoto({
+        userId: user.$id,
+        width: 256,
+        height: 256
+    });
+}
+
+function showDefaultPhoto(user) {
+    const image = $("profilePhoto");
+
+    if (!image) return;
+
+    image.onerror = null;
+
+    image.src = avatars.getInitials({
+        name: user.name || "User",
+        width: 256,
+        height: 256
+    });
+}
+
+async function refreshProfilePhoto() {
+    const user = await account.get();
+
+    showProfilePhoto(user);
+
+    message("Profilbild aktualisiert.");
 }
 
 // E-MAIL
@@ -250,11 +351,11 @@ async function sendVerification() {
             "Bestätigungs-E-Mail angefordert."
         );
     } catch (error) {
-        message(error.message);
+        showError(error);
     }
 }
 
-// PASSWORT-WIEDERHERSTELLUNG
+// PASSWORT VERGESSEN
 
 async function requestRecovery() {
     await account.createRecovery({
@@ -285,9 +386,9 @@ async function resetPassword() {
     }
 
     const password = $("resetPassword").value;
-    const confirmPassword = $("resetConfirm").value;
+    const confirmation = $("resetConfirm").value;
 
-    if (password !== confirmPassword) {
+    if (password !== confirmation) {
         throw new Error(
             "Passwörter stimmen nicht überein."
         );
@@ -307,9 +408,7 @@ async function resetPassword() {
         "forgot.html"
     );
 
-    message(
-        "Passwort geändert. Du kannst dich anmelden."
-    );
+    message("Passwort erfolgreich geändert.");
 }
 
 // AUTHENTICATOR
@@ -381,7 +480,7 @@ async function enableMfa() {
 
     if (!$("codesSaved").checked) {
         throw new Error(
-            "Wiederherstellungscodes sichern."
+            "Bitte Backupcodes sichern."
         );
     }
 
@@ -415,12 +514,12 @@ async function disableMfa() {
     message("2FA deaktiviert.");
 }
 
-// APPWRITE-WIEDERHERSTELLUNGSCODES
+// BACKUPCODES
 
 function getRecoveryText() {
     if (!recoveryCodes.length) {
         throw new Error(
-            "Keine Wiederherstellungscodes vorhanden."
+            "Keine Backupcodes vorhanden."
         );
     }
 
@@ -449,7 +548,7 @@ function downloadRecoveryCodes() {
 
     link.href = url;
     link.download =
-        "ultimate-range-recovery-codes.txt";
+        "ultimate-range-backupcodes.txt";
 
     document.body.appendChild(link);
 
@@ -477,7 +576,7 @@ function printRecoveryCodes() {
         printWindow.document.createElement("h1");
 
     title.textContent =
-        "Ultimate-Range Wiederherstellungscodes";
+        "Ultimate-Range Backupcodes";
 
     const codes =
         printWindow.document.createElement("pre");
@@ -497,7 +596,7 @@ function printRecoveryCodes() {
 
 document.addEventListener(
     "DOMContentLoaded",
-    () => {
+    async () => {
         const page = document.body.dataset.page;
 
         document
@@ -521,8 +620,6 @@ document.addEventListener(
                 () => {
                     const area = $("moreProviders");
 
-                    if (!area) return;
-
                     area.hidden = !area.hidden;
 
                     moreButton.setAttribute(
@@ -530,23 +627,17 @@ document.addEventListener(
                         String(!area.hidden)
                     );
 
-                    if ($("moreArrow")) {
-                        $("moreArrow").textContent =
-                            area.hidden ? "+" : "−";
-                    }
+                    $("moreArrow").textContent =
+                        area.hidden ? "+" : "−";
                 }
             );
         }
 
-        // STARTSEITE
-
         if (page === "index") {
-            currentUser()
+            account.get()
                 .then(() => go("home"))
                 .catch(() => {});
         }
-
-        // REGISTRIERUNG
 
         if (page === "register") {
             bindForm(
@@ -575,8 +666,6 @@ document.addEventListener(
             );
         }
 
-        // LOGIN
-
         if (page === "login") {
             bindForm(
                 "loginForm",
@@ -595,8 +684,26 @@ document.addEventListener(
                 completeMfaLogin
             );
 
-            if ($("useRecovery")) {
-                $("useRecovery").addEventListener(
+            $("passkeyLoginButton")
+                .addEventListener(
+                    "click",
+                    passkeyLogin
+                );
+
+            $("useAuthenticator")
+                .addEventListener(
+                    "click",
+                    async () => {
+                        try {
+                            await startMfaLogin("totp");
+                        } catch (error) {
+                            showError(error);
+                        }
+                    }
+                );
+
+            $("useRecovery")
+                .addEventListener(
                     "click",
                     async () => {
                         try {
@@ -604,22 +711,20 @@ document.addEventListener(
                                 "recoverycode"
                             );
                         } catch (error) {
-                            message(error.message);
+                            showError(error);
                         }
                     }
                 );
-            }
 
-            if ($("useAuthenticator")) {
-                $("useAuthenticator").addEventListener(
-                    "click",
-                    async () => {
-                        try {
-                            await startMfaLogin("totp");
-                        } catch (error) {
-                            message(error.message);
-                        }
-                    }
+            const params =
+                new URLSearchParams(
+                    location.search
+                );
+
+            if (params.has("oauth_error")) {
+                message(
+                    "OAuth-Anmeldung fehlgeschlagen. " +
+                    "Prüfe die Anbieter-Konfiguration in Appwrite."
                 );
             }
 
@@ -633,13 +738,11 @@ document.addEventListener(
                         try {
                             await startMfaLogin();
                         } catch (mfaError) {
-                            message(mfaError.message);
+                            showError(mfaError);
                         }
                     }
                 });
         }
-
-        // PASSWORT VERGESSEN
 
         if (page === "forgot") {
             const params =
@@ -666,74 +769,68 @@ document.addEventListener(
             );
         }
 
-        // GESCHÜTZTE SEITEN
-
         if (
             ["home", "settings", "sicherheit"]
                 .includes(page)
         ) {
-            requireLogin().then(user => {
-                if (!user) return;
+            const user = await requireLogin();
 
-                if ($("username")) {
-                    $("username").textContent =
-                        user.name || "Benutzer";
-                }
+            if (!user) return;
 
-                if ($("userEmail")) {
-                    $("userEmail").textContent =
-                        user.email;
-                }
+            if ($("username")) {
+                $("username").textContent =
+                    user.name || "Benutzer";
+            }
 
-                if ($("userId")) {
-                    $("userId").textContent =
-                        user.$id;
-                }
+            if ($("userEmail")) {
+                $("userEmail").textContent =
+                    user.email;
+            }
 
-                if ($("profileName")) {
-                    $("profileName").value =
-                        user.name || "";
-                }
+            if ($("userId")) {
+                $("userId").textContent =
+                    user.$id;
+            }
 
-                if ($("profileEmail")) {
-                    $("profileEmail").value =
-                        user.email;
-                }
+            if ($("profileName")) {
+                $("profileName").value =
+                    user.name || "";
+            }
 
-                if ($("emailStatus")) {
-                    $("emailStatus").textContent =
-                        user.emailVerification
-                            ? "Bestätigt"
-                            : "Nicht bestätigt";
-                }
+            if ($("profileEmail")) {
+                $("profileEmail").value =
+                    user.email;
+            }
 
-                if ($("mfaInfo")) {
-                    $("mfaInfo").textContent =
-                        user.mfa
-                            ? "Aktiv"
-                            : "Inaktiv";
-                }
+            if ($("emailStatus")) {
+                $("emailStatus").textContent =
+                    user.emailVerification
+                        ? "Bestätigt"
+                        : "Nicht bestätigt";
+            }
 
-                if ($("profilePhoto")) {
-                    showProfilePhoto(user);
-                }
+            if ($("mfaInfo")) {
+                $("mfaInfo").textContent =
+                    user.mfa
+                        ? "Aktiv"
+                        : "Inaktiv";
+            }
 
-                if (page === "sicherheit") {
-                    $("mfaStatus").textContent =
-                        user.mfa
-                            ? "Aktiv"
-                            : "Inaktiv";
+            if ($("profilePhoto")) {
+                showProfilePhoto(user);
+            }
 
-                    $("mfaActive").hidden =
-                        !user.mfa;
+            if (page === "sicherheit") {
+                $("mfaStatus").textContent =
+                    user.mfa ? "Aktiv" : "Inaktiv";
 
-                    $("mfaStart").hidden =
-                        user.mfa;
-                }
-            });
+                $("mfaActive").hidden =
+                    !user.mfa;
+
+                $("mfaStart").hidden =
+                    user.mfa;
+            }
         }
-
-        // EINSTELLUNGEN
 
         if (page === "settings") {
             bindForm(
@@ -753,7 +850,13 @@ document.addEventListener(
 
             $("refreshPhoto").addEventListener(
                 "click",
-                refreshProfilePhoto
+                async () => {
+                    try {
+                        await refreshProfilePhoto();
+                    } catch (error) {
+                        showError(error);
+                    }
+                }
             );
 
             $("defaultPhoto").addEventListener(
@@ -761,11 +864,15 @@ document.addEventListener(
                 async () => {
                     try {
                         const user =
-                            await currentUser();
+                            await account.get();
 
                         showDefaultPhoto(user);
+
+                        message(
+                            "Standardavatar wird angezeigt."
+                        );
                     } catch (error) {
-                        message(error.message);
+                        showError(error);
                     }
                 }
             );
@@ -782,8 +889,6 @@ document.addEventListener(
                     logout
                 );
         }
-
-        // SICHERHEIT
 
         if (page === "sicherheit") {
             bindForm(
@@ -802,111 +907,93 @@ document.addEventListener(
                 }
             );
 
-            if ($("startMfa")) {
-                $("startMfa").addEventListener(
-                    "click",
-                    async () => {
-                        try {
-                            await setupAuthenticator();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("startMfa")?.addEventListener(
+                "click",
+                async () => {
+                    try {
+                        await setupAuthenticator();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
 
-            if ($("showSecret")) {
-                $("showSecret").addEventListener(
-                    "click",
-                    () => {
-                        $("secretArea").hidden =
-                            !$("secretArea").hidden;
-                    }
-                );
-            }
+            $("showSecret")?.addEventListener(
+                "click",
+                () => {
+                    $("secretArea").hidden =
+                        !$("secretArea").hidden;
+                }
+            );
 
             bindForm(
                 "verifyMfaForm",
                 verifyAuthenticator
             );
 
-            if ($("copyCodes")) {
-                $("copyCodes").addEventListener(
-                    "click",
-                    async () => {
-                        try {
-                            await copyRecoveryCodes();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("copyCodes")?.addEventListener(
+                "click",
+                async () => {
+                    try {
+                        await copyRecoveryCodes();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
 
-            if ($("downloadCodes")) {
-                $("downloadCodes").addEventListener(
-                    "click",
-                    () => {
-                        try {
-                            downloadRecoveryCodes();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("downloadCodes")?.addEventListener(
+                "click",
+                () => {
+                    try {
+                        downloadRecoveryCodes();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
 
-            if ($("printCodes")) {
-                $("printCodes").addEventListener(
-                    "click",
-                    () => {
-                        try {
-                            printRecoveryCodes();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("printCodes")?.addEventListener(
+                "click",
+                () => {
+                    try {
+                        printRecoveryCodes();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
 
-            if ($("codesSaved")) {
-                $("codesSaved").addEventListener(
-                    "change",
-                    () => {
-                        $("enableMfa").disabled =
-                            !$("codesSaved").checked;
-                    }
-                );
-            }
+            $("codesSaved")?.addEventListener(
+                "change",
+                () => {
+                    $("enableMfa").disabled =
+                        !$("codesSaved").checked;
+                }
+            );
 
-            if ($("enableMfa")) {
-                $("enableMfa").addEventListener(
-                    "click",
-                    async () => {
-                        try {
-                            await enableMfa();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("enableMfa")?.addEventListener(
+                "click",
+                async () => {
+                    try {
+                        await enableMfa();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
 
-            if ($("disableMfa")) {
-                $("disableMfa").addEventListener(
-                    "click",
-                    async () => {
-                        try {
-                            await disableMfa();
-                        } catch (error) {
-                            message(error.message);
-                        }
+            $("disableMfa")?.addEventListener(
+                "click",
+                async () => {
+                    try {
+                        await disableMfa();
+                    } catch (error) {
+                        showError(error);
                     }
-                );
-            }
+                }
+            );
         }
-
-        // E-MAIL BESTÄTIGEN
 
         if (page === "verify") {
             const params =
@@ -942,12 +1029,7 @@ document.addEventListener(
                         "verify_email.html"
                     );
                 })
-                .catch(error => {
-                    message(
-                        "Bestätigung fehlgeschlagen: " +
-                        error.message
-                    );
-                });
+                .catch(showError);
         }
     }
 );
