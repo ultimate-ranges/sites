@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Sicherheit | AccountHub</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="warn_aera.css">
+
+    <script src="theme.js"></script>
+</head>
+
+<body data-page="sicherheit">
+
+<main>
+    <h1>Kontosicherheit</h1>
+
+    <div class="stack">
+        <section class="card">
+            <h2>Passwort ändern</h2>
+
+            <form id="passwordForm">
+                <label for="oldPassword">
+                    Aktuelles Passwort
+                </label>
+
+                <input
+                    id="oldPassword"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <label for="newPassword">
+                    Neues Passwort
+                </label>
+
+                <input
+                    id="newPassword"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+
+                <button type="submit" class="full">
+                    Passwort ändern
+                </button>
+            </form>
+
+            <div class="links">
+                <a href="login.html">
+                    Passwort vergessen?
+                </a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="row">
+                <h2>Zwei-Faktor-Authentifizierung</h2>
+                <span class="status" id="mfaStatus">...</span>
+            </div>
+
+            <p>Authenticator-App</p>
+
+            <button type="button" disabled>
+                Einrichtung folgt
+            </button>
+        </section>
+
+        <section class="card">
+            <h2>Passkeys</h2>
+
+            <p>Passwortlose Anmeldung</p>
+
+            <button type="button" disabled>
+                Einrichtung folgt
+            </button>
+        </section>
+    </div>
+
+    <section class="warning-area">
+        <h2>Gefahrenbereich</h2>
+
+        <div class="warning-box">
+            Konto dauerhaft löschen
+        </div>
+
+        <button
+            type="button"
+            class="warning-button"
+            disabled
+        >
+            Konto löschen
+        </button>
+    </section>
+
+    <p id="message" class="message" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="config.js"></script>
+<script src="appwrite.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
