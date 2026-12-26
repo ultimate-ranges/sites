@@ -1,0 +1,81 @@
+name: Deploy Appwrite Website
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Repository herunterladen
+        uses: actions/checkout@v6
+
+      - name: Appwrite Konfiguration erstellen
+        env:
+          APPWRITE_PROJECT_ID: ${{ secrets.CLIENT_ID }}
+          APPWRITE_ENDPOINT: ${{ secrets.API }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          project_id = os.environ["APPWRITE_PROJECT_ID"].strip()
+          endpoint = os.environ["APPWRITE_ENDPOINT"].strip()
+
+          if not project_id:
+              raise SystemExit("CLIENT_ID fehlt!")
+
+          if not endpoint.startswith("https://"):
+              raise SystemExit("API muss ein HTTPS-Endpunkt sein!")
+
+          config = {
+              "projectId": project_id,
+              "endpoint": endpoint
+          }
+
+          Path("config.js").write_text(
+              "window.APPWRITE_CONFIG = " +
+              json.dumps(config) + ";\n",
+              encoding="utf-8"
+          )
+          PY
+
+      - name: GitHub Pages konfigurieren
+        uses: actions/configure-pages@v5
+
+      - name: Website vorbereiten
+        run: |
+          mkdir -p _site
+
+          find . -maxdepth 1 -type f \
+            \( -name '*.html' -o -name '*.css' -o -name '*.js' \) \
+            -exec cp {} _site/ \;
+
+          touch _site/.nojekyll
+
+      - name: Website hochladen
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Website veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4
